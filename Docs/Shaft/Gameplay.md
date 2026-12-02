@@ -1,6 +1,6 @@
 # 是男人就下100层 · 玩法与技术
 
-> 场景：`Assets/Scenes/Scene_01.unity`　引擎：Unity 6000.3（2D 物理、Input System、UGUI）
+> 场景：`Assets/Scenes/Scene_01.unity`　引擎：Unity 6000.3（2D 物理、Input System、UGUI）　平台：PC，基准分辨率 1920 × 1080
 > 本文档随代码同步维护：玩法或代码有改动时，在同一轮更新对应章节。
 
 ---
@@ -127,7 +127,8 @@ Assets/Scripts/
 ├ Shaft/        本玩法专属
 │   ShaftGame           流程状态机、层数、难度切换、最高纪录
 │   ShaftConfig         配置资产：每几块算一层、难度阶段表
-│   RisingPlatforms     平台层上升、生成、对象池回收
+│   RisingPlatforms     平台层上升、生成、对象池回收；对外提供当前上升速度
+│   ScrollingLoop       墙与背景的循环滚动（跟随平台速度 × 倍率）
 │   DamageZone          伤害区（扣血 / 秒杀 / 击落）
 │   LandingHeal         角色身上的回血计数
 │   ShaftAudio          角色与流程音效
@@ -161,6 +162,7 @@ flowchart LR
   CH -- Died --> SV[SpineCharacterView]
   RP[RisingPlatforms] -- PlatformPassed --> SG
   SG -- Stage / Rising --> RP
+  RP -- CurrentSpeed --> SL[ScrollingLoop 墙 / 背景]
   SG -- FloorChanged --> FL[FloorLabel]
   SG -- StateChanged --> GP[GameFlowPanels]
   SG -- StateChanged --> SA
@@ -172,7 +174,9 @@ flowchart LR
 | 物体 | 组成 | 作用 |
 |---|---|---|
 | Main Camera | 正交摄像机 + CameraShake | 固定不动（只有震屏偏移） |
-| Arena/LeftWall、RightWall | 平铺贴图 + 实体碰撞框（x = ±14，20 × 12） | 两侧墙，内侧边缘 x = ±4 |
+| Arena/LeftWall、RightWall | 实体碰撞框（x = ±14，20 × 12），固定不动 | 两侧墙，内侧边缘 x = ±4 |
+| Arena/LeftWall/Visual、RightWall/Visual | 平铺贴图 + ScrollingLoop（倍率 1） | 墙面贴图，与平台同速循环滚动；右墙贴图水平翻转 |
+| Arena/ShaftBackground | 平铺贴图（8 宽，排序 −20）+ ScrollingLoop（倍率 0.35） | 竖井背景，慢速滚动产生纵深感 |
 | Arena/CeilingSpikes | 尖刺贴图 + Trigger 碰撞框 8 × 0.5 + DamageZone（击落） | 天花板尖刺伤害区 |
 | Arena/CeilingSpikes/Ceiling | 实体碰撞框 8 × 2（向上延伸到屏幕外） | 天花板墙，防止被挤出屏幕 |
 | Arena/BottomKillZone | Trigger 碰撞框 + DamageZone（秒杀） | 掉出底部即死 |
@@ -261,7 +265,15 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 
 状态 Ready / Playing / Paused / Over，每次切换发出 `StateChanged`。Ready 时平台 `Rising = false`、关闭玩家输入；暂停用 `Time.timeScale = 0`，重开前恢复为 1。死亡时停止平台层、关闭输入、冻结角色刚体，比较并保存最高纪录。
 
-### 5.7 表现
+### 5.7 墙与背景循环滚动（ScrollingLoop）
+
+- 墙和背景不像平台那样生成和回收，而是用**纵向无缝平铺贴图循环移动**：贴图以"平台层当前速度 × 倍率"向上移动，每移动一块贴图的高度就退回一块，画面前后完全一致，看起来无限向上。
+- 速度来自 `RisingPlatforms.CurrentSpeed`：开局前、死亡时为 0，暂停时游戏时间停止，所以墙和背景与平台始终同步，难度提速时也自动跟随。
+- 墙的碰撞框留在 LeftWall / RightWall 根节点不动，只有 Visual 子节点滚动，不影响角色贴墙的手感。
+- 墙倍率 1（与平台在同一平面，必须同速，否则看起来平台在墙上滑动）；竖井背景倍率 0.35（远景慢，产生视差）。
+- **贴图节点高度 ≥ 画面高度（10.8）+ 2 块贴图高度**，否则滚动时边缘会露出来。
+
+### 5.8 表现
 
 - **震屏**（CameraShake）：受伤时摄像机在 0.2 秒内随机偏移，幅度线性衰减；用游戏时间，暂停时停住；UI 不受影响。
 - **受伤闪烁**（SpineCharacterView）：无敌期间骨骼透明度在 0.3 和 1 之间闪烁。
@@ -286,6 +298,9 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 难度阶段用自定义 Inspector 逐个排列 | Unity 6.3 的列表控件有高度上限，展开后会在列表内部滚动 |
 | 开局等按键，而不是固定延迟 | 玩家准备好再开始；顺带删掉了"开局延迟"配置 |
 | 音效按"谁发出声音谁播放"分配 | 平台音效跟着平台 prefab 走；角色与流程音效集中在 ShaftAudio |
+| 墙与背景用循环滚动，而不是像平台一样生成和回收 | 它们是重复的纹理，循环一张无缝贴图即可，物体少、无接缝；速度直接跟随平台层 |
+| 墙和墙外的岩洞画成一体，竖井背景单独一层 | 墙外是墙的一部分，与墙同速；竖井深处是远景，慢速滚动形成纵深 |
+| 墙的贴图挪到 Visual 子节点 | 碰撞框固定不动，只滚动贴图，与平台的 Visual 结构一致 |
 
 ---
 
@@ -305,6 +320,8 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 改按键 | ShaftGame（开始 / 暂停 / 重开）、Player → PlayerInputController（移动） |
 | 换音效 | 平台音效：弹簧 / 易碎变体上的 AudioSource；其他：场景 Audio 物体上的 ShaftAudio |
 | 调震屏 | Main Camera → CameraShake（幅度、时长） |
+| 调墙 / 背景滚动快慢 | 对应 Visual / ShaftBackground 上 ScrollingLoop 的 Speed Multiplier |
+| 换墙 / 背景贴图 | 换对应 SpriteRenderer 的贴图，并保证节点高度 ≥ 10.8 + 2 块贴图高度 |
 | 改界面样式和文字 | 打开 `Prefabs/UI/HUD.prefab` 编辑；文字格式在 FloorLabel、GameFlowPanels 上 |
 
 ---
@@ -312,6 +329,7 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 ## 8. 注意事项与待办
 
 - **新脚本的场景引用可能被清掉**：给场景里的 prefab 实例新增一个"新脚本字段"的覆盖值时，如果场景在脚本编译完成前就被加载，Unity 会把这个覆盖值当作无效并在保存时删掉。加了新脚本后，先等编译完成，再检查引用并保存场景。
+- **循环滚动的贴图高度**：换了更高的墙 / 背景贴图后，要同步加大 SpriteRenderer 的 Size 高度（≥ 10.8 + 2 块贴图高度）。
 - **Unity 6.3 列表高度上限**：Inspector 里内容较高的数组会在列表内部滚动。需要完整展开时，参考 ShaftConfigInspector 的写法。
 - **待办**
   - 难度数值需要试玩调优（切换点、速度、权重、每几块算一层）。

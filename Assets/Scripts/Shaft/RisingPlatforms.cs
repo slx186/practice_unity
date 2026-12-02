@@ -23,6 +23,8 @@ public class RisingPlatforms : MonoBehaviour
     public ShaftConfig.Stage Stage { get; set; }
     /// <summary>是否在上升（开局前静止）。</summary>
     public bool Rising { get; set; }
+    /// <summary>当前实际上升速度：开局前、停用（死亡）时为 0。墙和背景的滚动跟随这个速度。</summary>
+    public float CurrentSpeed => enabled && Rising ? Stage.riseSpeed : 0f;
     /// <summary>每有一块平台升过回收线触发一次。</summary>
     public event Action PlatformPassed;
 
