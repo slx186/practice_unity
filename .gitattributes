@@ -1,0 +1,17 @@
+# 文本文件统一用 LF 换行（Unity 的 YAML 资源默认就是 LF），避免在 Windows 上反复转换造成无意义的改动
+* text=auto eol=lf
+
+# 二进制资源
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.psd binary
+*.tga binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary
+*.fbx binary
+*.dll binary
+*.bytes binary

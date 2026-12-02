@@ -1,0 +1,133 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a2d4c6e1f3b4a5c9d7e2b1a0c3d4e52, type: 3}
+  m_Name: ShaftConfig
+  m_EditorClassIdentifier:
+  platformsPerFloor: 3
+  stages:
+  - startFloor: 1
+    riseSpeed: 1.5
+    gapMin: 1.6
+    gapMax: 2.2
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 8
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 1
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 1
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 1
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+  - startFloor: 10
+    riseSpeed: 1.8
+    gapMin: 1.7
+    gapMax: 2.4
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 7
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 2
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 1
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 1
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 1
+  - startFloor: 20
+    riseSpeed: 2.1
+    gapMin: 1.8
+    gapMax: 2.5
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 6
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 2
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 1
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 1
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 2
+  - startFloor: 35
+    riseSpeed: 2.5
+    gapMin: 1.9
+    gapMax: 2.6
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 5
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 3
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 1
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 1
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 2
+  - startFloor: 50
+    riseSpeed: 2.9
+    gapMin: 2.0
+    gapMax: 2.7
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 4
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 3
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 2
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 2
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 3
+  - startFloor: 70
+    riseSpeed: 3.3
+    gapMin: 2.1
+    gapMax: 2.8
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 3
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 4
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 2
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 2
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 1
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 3
+  - startFloor: 90
+    riseSpeed: 3.6
+    gapMin: 2.2
+    gapMax: 2.9
+    platforms:
+    - prefab: {fileID: 2978556870523544752, guid: 1b3d5f7a9c0e4b1d3f5a7c9e0b2d4f6a, type: 3}
+      weight: 3
+    - prefab: {fileID: 3036207825577309379, guid: 2c4e6a8b0d1f4c2e4a6b8d0f1c3e5a7b, type: 3}
+      weight: 4
+    - prefab: {fileID: 3113069258649150674, guid: 3d5f7b9c1e2a4d3f5b7c9e1a2d4f6b8c, type: 3}
+      weight: 2
+    - prefab: {fileID: 3170684247479006437, guid: 4e6a8c0d2f3b4e4a6c8d0f2b3e5a7c9d, type: 3}
+      weight: 2
+    - prefab: {fileID: 3247545680545105140, guid: 5f7b9d1e3a4c4f5b7d9e1a3c4f6b8d0e, type: 3}
+      weight: 2
+    - prefab: {fileID: 3336851369170556071, guid: 6a8c0e2f4b5d4a6c8e0f2b4d5a7c9e1f, type: 3}
+      weight: 4
