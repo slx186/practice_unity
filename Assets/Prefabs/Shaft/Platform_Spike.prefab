@@ -1,35 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1001 &1352459400313435330
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 4100000000000000001, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
-      propertyPath: m_Name
-      value: Platform_Spike
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 4100000000000000002, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1352459400313435352}
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
---- !u!1 &3036207825577309379 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 4100000000000000001, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
-  m_PrefabInstance: {fileID: 1352459400313435330}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &3036207825577309376 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 4100000000000000002, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
-  m_PrefabInstance: {fileID: 1352459400313435330}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1352459400313435351
 GameObject:
   m_ObjectHideFlags: 0
@@ -66,6 +36,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &1352459400313435353
 SpriteRenderer:
+  serializedVersion: 2
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -84,6 +55,8 @@ SpriteRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
@@ -105,19 +78,20 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 21300000, guid: 0c2e4a6c8e0a4c2e4b6d8f0a2c4e6b5a, type: 3}
-  m_Color: {r: 0.85, g: 0.22, b: 0.22, a: 1}
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: 21300000, guid: d6f1cbfe4d9b83cfac409dade7168493, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
-  m_FlipY: 1
-  m_DrawMode: 2
-  m_Size: {x: 2.4, y: 0.3}
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 2.4, y: 0.4}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
 --- !u!61 &1352459400313435354
 BoxCollider2D:
@@ -156,10 +130,10 @@ BoxCollider2D:
   m_Offset: {x: 0, y: 0}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
+    pivot: {x: 0.5, y: 0.5}
+    oldSize: {x: 2.4, y: 0.485}
+    newSize: {x: 2.4, y: 0.4}
+    adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
@@ -180,3 +154,28 @@ MonoBehaviour:
   damage: 1
   instantKill: 0
   dropThrough: 0
+--- !u!1001 &1352459400313435330
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4100000000000000001, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
+      propertyPath: m_Name
+      value: Platform_Spike
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 4100000000000000002, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1352459400313435352}
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
+--- !u!4 &3036207825577309376 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4100000000000000002, guid: f4b6d8f0c2e44a6b8d0f2c4e6a8c0e3c, type: 3}
+  m_PrefabInstance: {fileID: 1352459400313435330}
+  m_PrefabAsset: {fileID: 0}

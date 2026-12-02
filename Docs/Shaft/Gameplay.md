@@ -19,7 +19,7 @@
 | M2 | 平台类型（普通 / 尖刺 / 传送带 / 弹簧 / 易碎）、心形血量与回血 | 完成 |
 | M3 | 层数计数、难度阶段表 | 完成 |
 | M4 | 流程：开始 / 暂停 / 结算、最高纪录 | 完成 |
-| M5 | 手感（震屏、易碎抖动）、占位音效、数值调优、换皮 | 进行中（换皮待美术定稿） |
+| M5 | 手感（震屏、易碎抖动）、占位音效、数值调优、换皮 | 进行中（美术已换皮，音效仍为占位，数值待调优） |
 
 ---
 
@@ -129,6 +129,7 @@ Assets/Scripts/
 │   ShaftConfig         配置资产：每几块算一层、难度阶段表
 │   RisingPlatforms     平台层上升、生成、对象池回收；对外提供当前上升速度
 │   ScrollingLoop       墙与背景的循环滚动（跟随平台速度 × 倍率）
+│   DecorField          墙外装饰（水晶）的随机生成、上升、回收
 │   DamageZone          伤害区（扣血 / 秒杀 / 击落）
 │   LandingHeal         角色身上的回血计数
 │   ShaftAudio          角色与流程音效
@@ -163,6 +164,7 @@ flowchart LR
   RP[RisingPlatforms] -- PlatformPassed --> SG
   SG -- Stage / Rising --> RP
   RP -- CurrentSpeed --> SL[ScrollingLoop 墙 / 背景]
+  RP -- CurrentSpeed --> DF[DecorField 墙外装饰]
   SG -- FloorChanged --> FL[FloorLabel]
   SG -- StateChanged --> GP[GameFlowPanels]
   SG -- StateChanged --> SA
@@ -175,8 +177,10 @@ flowchart LR
 |---|---|---|
 | Main Camera | 正交摄像机 + CameraShake | 固定不动（只有震屏偏移） |
 | Arena/LeftWall、RightWall | 实体碰撞框（x = ±14，20 × 12），固定不动 | 两侧墙，内侧边缘 x = ±4 |
-| Arena/LeftWall/Visual、RightWall/Visual | 平铺贴图 + ScrollingLoop（倍率 1） | 墙面贴图，与平台同速循环滚动；右墙贴图水平翻转 |
+| Arena/LeftWall/Visual、RightWall/Visual | 平铺贴图 + ScrollingLoop（倍率 1） | 墙面贴图，与平台同速循环滚动；左右用不同的图（Wall / Wall_Right），右墙水平翻转 |
 | Arena/ShaftBackground | 平铺贴图（8 宽，排序 −20）+ ScrollingLoop（倍率 0.35） | 竖井背景，慢速滚动产生纵深感 |
+| Arena/LeftDecor、RightDecor | DecorField + 子物体 Template（隐藏的外观样板，排序 11）、RangeLeft / RangeRight（横向范围标记） | 墙外可见区域里随机出现的水晶装饰，与墙同速上升 |
+| Arena/Dust | 半透明浮尘平铺贴图（26 × 22，透明度 0.18，排序 20）+ ScrollingLoop（倍率 1.4） | 前景浮尘，比墙快，显得离镜头更近，增加层次 |
 | Arena/CeilingSpikes | 尖刺贴图 + Trigger 碰撞框 8 × 0.5 + DamageZone（击落） | 天花板尖刺伤害区 |
 | Arena/CeilingSpikes/Ceiling | 实体碰撞框 8 × 2（向上延伸到屏幕外） | 天花板墙，防止被挤出屏幕 |
 | Arena/BottomKillZone | Trigger 碰撞框 + DamageZone（秒杀） | 掉出底部即死 |
@@ -184,7 +188,8 @@ flowchart LR
 | Platforms | 运动学 Rigidbody2D + RisingPlatforms | 平台层，所有平台挂在其下 |
 | Platforms/StartPlatform | 基础 Platform 实例 | 开局站立的平台 |
 | ShaftGame | ShaftGame | 流程 |
-| Player | Pirate prefab 实例 + CharacterHealth + LandingHeal | 玩家角色 |
+| Player | Pirate prefab 实例 + CharacterHealth + LandingHeal；Render 的 Sorting Group 覆盖为 15 | 玩家角色；渲染在墙（10）、墙外装饰和天花板尖刺（11）之上，浮尘（20）之下，贴墙时不会被墙挡住 |
+| Player/Glow | 暖色光晕贴图（排序 −2） | 场景里给实例追加的子物体，突出主角，跟随移动 |
 | HUD | HUD prefab 实例 | 血条、层数、流程面板 |
 | EventSystem | EventSystem + InputSystemUIInputModule | 让 UI 按钮能被点击 |
 | Audio | AudioSource + ShaftAudio | 角色与流程音效 |
@@ -194,12 +199,13 @@ flowchart LR
 ```
 Platform（基础）
 ├ 根节点：BoxCollider2D（Used By Effector）+ PlatformEffector2D（单向）
-└ Visual：SpriteRenderer（贴图，平铺模式）
+└ Visual：SpriteRenderer（贴图，Simple 模式；顶边对齐碰撞框顶边）
 ```
 
 - 6 种平台都是基础 Platform 的**变体**，只覆盖颜色、追加效果组件或子物体。改基础 prefab 的碰撞、单向设置、贴图，全部变体同时生效。
 - 贴图放在 Visual 子节点：易碎平台抖动只抖 Visual，不动碰撞；换皮时贴图和碰撞框也能分别调。
-- 尖刺平台的 Spikes、传送带的 Arrows 是变体追加的子物体。
+- 变体通过覆盖值换成各自的贴图并调整 Visual 的高度位置；左传送带把贴图水平翻转。传送带的箭头画在贴图里。
+- 尖刺平台的 Spikes 是变体追加的子物体（整排尖刺贴图，不平铺 + Trigger 伤害区）。
 - 弹簧、易碎变体带 AudioSource，由平台自己播放音效。
 
 ### 4.5 HUD prefab
@@ -208,12 +214,13 @@ Platform（基础）
 
 ```
 HUD（Canvas + CanvasScaler + GraphicRaycaster + GameFlowPanels）
+├ Vignette（全屏四角压暗，在其他 HUD 元素下面）
 ├ Hearts（HorizontalLayoutGroup + HeartBar）
 │  └ Heart（底图）/ Fill（填充图，Filled）   ← 样板心，运行时按最大血量复制
 ├ Floor（Text + FloorLabel）
 ├ StartPanel  / Hint、Best
-├ PausePanel  / Title、ResumeButton、RestartButton
-└ OverPanel   / Title、Floor、Best、NewRecord、RestartButton
+├ PausePanel  / Frame（木框）、Title、ResumeButton、RestartButton
+└ OverPanel   / Frame（木框）、Title、Floor、Best、NewRecord、RestartButton
 ```
 
 HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefab 不能引用场景物体，所以这些引用（HeartBar.health、FloorLabel.game、GameFlowPanels.game）作为**场景里 HUD 实例的覆盖值**保存。
@@ -273,7 +280,14 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 - 墙倍率 1（与平台在同一平面，必须同速，否则看起来平台在墙上滑动）；竖井背景倍率 0.35（远景慢，产生视差）。
 - **贴图节点高度 ≥ 画面高度（10.8）+ 2 块贴图高度**，否则滚动时边缘会露出来。
 
-### 5.8 表现
+### 5.8 墙外装饰（DecorField）
+
+- 墙图在 16:9 下只能看到靠竖井一侧的 70%，而且底图按固定周期循环，看得见的内容少且重复。装饰物件独立出来后，种类、位置、间距、是否翻转都随机，不再有固定周期。
+- 横向范围由 RangeLeft / RangeRight 两个标记点决定（放在墙外岩洞的可见区域里）；竖向沿用平台的 SpawnLine（下方补新）和 RecycleLine（上方回收）；开局时从回收线往下铺满。
+- 移动速度 = 平台层当前速度 × 倍率（墙外与墙同一平面，倍率 1），开局前、暂停、死亡时一起停住。
+- 外观以隐藏的 Template 子物体为准（排序、颜色、材质），生成时复制它；用对象池复用，无碰撞。
+
+### 5.9 表现
 
 - **震屏**（CameraShake）：受伤时摄像机在 0.2 秒内随机偏移，幅度线性衰减；用游戏时间，暂停时停住；UI 不受影响。
 - **受伤闪烁**（SpineCharacterView）：无敌期间骨骼透明度在 0.3 和 1 之间闪烁。
@@ -301,6 +315,11 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 墙与背景用循环滚动，而不是像平台一样生成和回收 | 它们是重复的纹理，循环一张无缝贴图即可，物体少、无接缝；速度直接跟随平台层 |
 | 墙和墙外的岩洞画成一体，竖井背景单独一层 | 墙外是墙的一部分，与墙同速；竖井深处是远景，慢速滚动形成纵深 |
 | 墙的贴图挪到 Visual 子节点 | 碰撞框固定不动，只滚动贴图，与平台的 Visual 结构一致 |
+| 浮尘层复用 ScrollingLoop（倍率 > 1） | 不用粒子系统也能做出前景层次，零新增代码 |
+| 主角的渲染顺序高于墙 | 角色碰撞框（0.6 宽）比美术窄，贴墙时美术会伸进墙的范围；角色在墙前面绘制才不会被遮挡。只在场景实例上覆盖，不改通用角色 prefab |
+| 主角光晕作为场景里 Player 实例的追加子物体 | 属于本玩法的表现，不改通用的角色 prefab |
+| 墙外装饰独立成随机物件（DecorField），不画进墙图 | 墙图看得见的部分有限且固定循环，独立装饰才能彻底打破重复；外观用场景里的样板物体定义，范围用标记点定义，符合所见即所得 |
+| 暗角放在 HUD 里而不是场景里 | 屏幕空间 UI 自动适配任意宽高比；在 HUD 最底层，不压住血条和文字 |
 
 ---
 
@@ -320,6 +339,7 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 改按键 | ShaftGame（开始 / 暂停 / 重开）、Player → PlayerInputController（移动） |
 | 换音效 | 平台音效：弹簧 / 易碎变体上的 AudioSource；其他：场景 Audio 物体上的 ShaftAudio |
 | 调震屏 | Main Camera → CameraShake（幅度、时长） |
+| 调墙外装饰 | Arena/LeftDecor、RightDecor：DecorField 上的贴图列表、间距范围、是否随机翻转；拖动 RangeLeft / RangeRight 改出现范围；改 Template 的 SpriteRenderer 调颜色和排序 |
 | 调墙 / 背景滚动快慢 | 对应 Visual / ShaftBackground 上 ScrollingLoop 的 Speed Multiplier |
 | 换墙 / 背景贴图 | 换对应 SpriteRenderer 的贴图，并保证节点高度 ≥ 10.8 + 2 块贴图高度 |
 | 改界面样式和文字 | 打开 `Prefabs/UI/HUD.prefab` 编辑；文字格式在 FloorLabel、GameFlowPanels 上 |
@@ -334,5 +354,5 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 - **待办**
   - 难度数值需要试玩调优（切换点、速度、权重、每几块算一层）。
   - 可选：进入新难度阶段时给玩家一个提示（如闪"加速！"），待讨论效果。
-  - 换皮：见 [Art.md](Art.md)。
+  - 美术已换皮，资源清单与规格见 [Art.md](Art.md)；音效仍为合成占位音。
   - 角色碰撞框（0.6 × 1.1）是估算值，换皮或换角色后对着美术调整。

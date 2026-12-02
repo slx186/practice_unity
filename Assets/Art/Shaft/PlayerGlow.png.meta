@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: b3d5f7a9c1e44b2d4f6a8c0e2b4d6f79
+guid: e56aac487a0d1115fb98ec13e786dfef
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -47,7 +47,7 @@ TextureImporter:
   spriteMeshType: 0
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 85
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 0
   alphaUsage: 1
@@ -131,7 +131,7 @@ TextureImporter:
     outline: []
     physicsShape: []
     bones: []
-    spriteID: 3c4d5e6f708192a30800000000000000
+    spriteID: 1a2b3c4d5e6f70810800000000000000
     internalID: 0
     vertices: []
     indices: 
