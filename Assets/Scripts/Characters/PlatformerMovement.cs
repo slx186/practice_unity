@@ -3,11 +3,11 @@ using UnityEngine;
 /// <summary>
 /// 角色通用移动：通过 Rigidbody2D 驱动水平速度，并限制最大下落速度。
 /// 重力、碰撞由物理系统负责（刚体的 Gravity Scale、角色身上的 Collider2D）。
-/// 只管运动这类逻辑状态，不碰动画/渲染；由输入或 AI 通过 SetMoveInput 驱动，表现层自行读取 IsMoving / FacingX。
+/// 只管运动这类逻辑状态，不碰动画/渲染；由输入或 AI 通过 ICharacterMotor.SetMoveInput 驱动（只用横向分量），表现层自行读取 IsMoving / FacingX。
 /// 外部效果（传送带、弹簧、被击落）通过 AddCarry / Launch / DropThroughPlatform 施加。
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
-public class CharacterMovement : MonoBehaviour
+public class PlatformerMovement : MonoBehaviour, ICharacterMotor
 {
     [Tooltip("水平移动速度（单位/秒）")]
     [SerializeField, Min(0f)] private float moveSpeed = 3f;
@@ -29,13 +29,16 @@ public class CharacterMovement : MonoBehaviour
     /// <summary>朝向：1 = 右，-1 = 左。停下时保持最后一次的朝向。</summary>
     public float FacingX { get; private set; } = 1f;
 
-    /// <summary>设置水平移动方向，-1 ~ 1。</summary>
-    public void SetMoveInput(float x)
+    /// <summary>设置移动方向。平台跳跃只用横向分量，纵向忽略。</summary>
+    public void SetMoveInput(Vector2 input)
     {
-        moveX = Mathf.Clamp(x, -1f, 1f);
+        moveX = Mathf.Clamp(input.x, -1f, 1f);
         if (moveX != 0f)
             FacingX = Mathf.Sign(moveX);
     }
+
+    /// <summary>平台跳跃没有冲刺，忽略。</summary>
+    public void SetSprint(bool held) { }
 
     /// <summary>本物理帧额外叠加的水平速度（如传送带），每帧需重新施加。</summary>
     public void AddCarry(float speedX)

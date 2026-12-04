@@ -2,13 +2,13 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 角色血量。单位是"半颗心"：最大血量 6 = 3 颗心，受伤 1 = 扣半颗心。
+/// 角色血量（通用）：整数血量点数，各玩法自行决定怎么显示（如 Shaft 的 HeartBar 把 2 点画成一颗心）。
 /// 受伤后有一段无敌时间，期间不再扣血。血量归零即死亡。
-/// 规则层（DamageZone、平台效果、LandingHeal）调用 Damage / Heal / Kill；UI 和表现层订阅事件。
+/// 规则层（伤害区、平台效果、回血组件等）调用 Damage / Heal / Kill；UI 和表现层订阅事件。
 /// </summary>
 public class CharacterHealth : MonoBehaviour
 {
-    [Tooltip("最大血量，单位为半颗心（6 = 3 颗心）")]
+    [Tooltip("最大血量（点数）")]
     [SerializeField, Min(1)] private int maxHealth = 6;
     [Tooltip("受伤后的无敌时间（秒）")]
     [SerializeField, Min(0f)] private float invincibleTime = 1f;

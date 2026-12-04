@@ -2,7 +2,7 @@ using Spine.Unity;
 using UnityEngine;
 
 /// <summary>
-/// Spine 角色的表现层：读取父级 CharacterMovement 的状态，驱动 Animator 参数和骨骼朝向；
+/// Spine 角色的表现层：读取父级移动组件（ICharacterMotor：PlatformerMovement 或 TopDownMovement）的状态，驱动 Animator 参数和骨骼朝向；
 /// 父级有 CharacterHealth 时，死亡触发 die，受伤无敌期间闪烁。
 /// 挂在带 SkeletonMecanim 的 Spine 节点上。
 /// </summary>
@@ -18,14 +18,14 @@ public class SpineCharacterView : MonoBehaviour
 
     private Animator animator;
     private SkeletonMecanim skeletonMecanim;
-    private CharacterMovement movement;
+    private ICharacterMotor movement;
     private CharacterHealth health;
 
     private void Awake()
     {
         animator = GetComponent<Animator>();
         skeletonMecanim = GetComponent<SkeletonMecanim>();
-        movement = GetComponentInParent<CharacterMovement>();
+        movement = GetComponentInParent<ICharacterMotor>();
         health = GetComponentInParent<CharacterHealth>();
     }
 

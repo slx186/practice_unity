@@ -23,7 +23,7 @@ public class DamageZone : MonoBehaviour
         if (instantKill) health.Kill();
         else health.Damage(damage);
 
-        if (dropThrough && !health.IsDead && body.TryGetComponent(out CharacterMovement movement))
+        if (dropThrough && !health.IsDead && body.TryGetComponent(out PlatformerMovement movement))
             movement.DropThroughPlatform();
     }
 }

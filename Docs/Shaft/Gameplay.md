@@ -29,7 +29,7 @@
 
 | 操作 | 默认按键 | 在哪里改 |
 |---|---|---|
-| 左右移动 | A / D、← / → | Player 上 `PlayerInputController` 的 Move |
+| 左右移动 | A / D、← / →（Move 是通用的 2D 输入，本玩法只用横向；W / S、冲刺键按了无效） | `ShaftPlayer` prefab → `PlayerInputController` 的 Move |
 | 开始游戏 | 任意键 | ShaftGame 上的 Start |
 | 暂停 / 继续 | Esc | ShaftGame 上的 Pause |
 | 重开 | R | ShaftGame 上的 Restart |
@@ -116,35 +116,40 @@
 
 ```
 Assets/Scripts/
-├ Characters/   通用角色（可用于任何角色，不依赖本玩法）
-│   CharacterMovement   水平移动、最大下落速度、弹起、被击落穿过平台；记录最近站过的平台
-│   CharacterHealth     血量（半心单位）、无敌、事件 Changed / Damaged / Healed / Died
-│   SpineCharacterView  Spine 动画：跑动、朝向、死亡、受伤闪烁
+├ Characters/   通用角色（不依赖任何玩法）
+│   ICharacterMotor     移动组件的统一接口（输入下达意图、表现层读状态）
+│   PlatformerMovement  横版平台跳跃移动：水平移动、最大下落速度、弹起、被击落穿过平台；记录最近站过的平台
+│   CharacterHealth     血量点数、无敌、事件 Changed / Damaged / Healed / Died（本玩法把 2 点显示为一颗心）
+│   SpineCharacterView  Spine 动画：跑动、朝向、死亡、受伤闪烁（读 ICharacterMotor）
 ├ Input/
-│   PlayerInputController  读取 Move 按键交给 CharacterMovement
+│   PlayerInputController  各玩法通用：读取 Move（2D）/ Sprint 交给同节点的 ICharacterMotor
 ├ Effects/
 │   CameraShake         挂在摄像机上，目标角色受伤时震屏
-├ Shaft/        本玩法专属
-│   ShaftGame           流程状态机、层数、难度切换、最高纪录
-│   ShaftConfig         配置资产：每几块算一层、难度阶段表
-│   RisingPlatforms     平台层上升、生成、对象池回收；对外提供当前上升速度
-│   ScrollingLoop       墙与背景的循环滚动（跟随平台速度 × 倍率）
-│   DecorField          墙外装饰（水晶）的随机生成、上升、回收
-│   DamageZone          伤害区（扣血 / 秒杀 / 击落）
-│   LandingHeal         角色身上的回血计数
-│   ShaftAudio          角色与流程音效
-│   Platforms/
-│     PlatformEffect    落地效果基类（从上方落地时触发）
-│     PlatformHeal      安全平台标记，计入回血
-│     PlatformBounce    弹簧
-│     PlatformCrumble   易碎（抖动后碎掉）
-│     PlatformConveyor  传送带
-│   Editor/
-│     ShaftConfigInspector  ShaftConfig 的自定义 Inspector（仅编辑器）
-└ UI/
-    HeartBar        心形血条
-    FloorLabel      层数文字
-    GameFlowPanels  开始提示 / 暂停面板 / 结算面板
+├ UI/           通用 UI
+│   HeartBar            心形血条（读 CharacterHealth）
+└ Shaft/        本玩法专属
+    ShaftGame           流程状态机、层数、难度切换、最高纪录
+    ShaftConfig         配置资产：每几块算一层、难度阶段表
+    ShaftLandingHeal    角色身上的回血计数
+    ShaftAudio          角色与流程音效
+    RisingPlatforms     平台层上升、生成、对象池回收；对外提供当前上升速度
+    ScrollingLoop       墙与背景的循环滚动（跟随平台速度 × 倍率）
+    DecorField          墙外装饰（水晶）的随机生成、上升、回收
+    DamageZone          伤害区（扣血 / 秒杀 / 击落）。迷宫做伤血机关时会提成通用组件，击落拆出去
+    Platforms/
+      PlatformEffect    落地效果基类（从上方落地时触发）
+      PlatformHeal      安全平台标记，计入回血
+      PlatformBounce    弹簧
+      PlatformCrumble   易碎（抖动后碎掉）
+      PlatformConveyor  传送带
+    UI/
+      ShaftFloorLabel   层数文字
+      ShaftFlowPanels   开始提示 / 暂停面板 / 结算面板
+    Editor/
+      ShaftConfigInspector  ShaftConfig 的自定义 Inspector（仅编辑器）
+```
+
+**命名规则**：通用脚本不带玩法前缀；玩法专属脚本放在 `Scripts/Shaft/`，其中名字看起来像通用组件的，类名以 `Shaft` 开头（如 `ShaftLandingHeal`）。
 ```
 
 ### 4.2 事件与调用关系
@@ -152,9 +157,9 @@ Assets/Scripts/
 ```mermaid
 flowchart LR
   DZ[DamageZone] -- Damage / Kill --> CH[CharacterHealth]
-  DZ -- DropThroughPlatform --> CM[CharacterMovement]
+  DZ -- DropThroughPlatform --> CM[PlatformerMovement]
   PE[Platform* 效果] -- Launch / AddCarry --> CM
-  PH[PlatformHeal] -- CountLanding --> LH[LandingHeal] -- Heal --> CH
+  PH[PlatformHeal] -- CountLanding --> LH[ShaftLandingHeal] -- Heal --> CH
   CH -- Damaged --> LH
   CH -- Changed --> HB[HeartBar]
   CH -- Damaged --> CS[CameraShake]
@@ -165,8 +170,8 @@ flowchart LR
   SG -- Stage / Rising --> RP
   RP -- CurrentSpeed --> SL[ScrollingLoop 墙 / 背景]
   RP -- CurrentSpeed --> DF[DecorField 墙外装饰]
-  SG -- FloorChanged --> FL[FloorLabel]
-  SG -- StateChanged --> GP[GameFlowPanels]
+  SG -- FloorChanged --> FL[ShaftFloorLabel]
+  SG -- StateChanged --> GP[ShaftFlowPanels]
   SG -- StateChanged --> SA
   GP -- 按钮 Resume / Restart --> SG
 ```
@@ -188,11 +193,20 @@ flowchart LR
 | Platforms | 运动学 Rigidbody2D + RisingPlatforms | 平台层，所有平台挂在其下 |
 | Platforms/StartPlatform | 基础 Platform 实例 | 开局站立的平台 |
 | ShaftGame | ShaftGame | 流程 |
-| Player | Pirate prefab 实例 + CharacterHealth + LandingHeal；Render 的 Sorting Group 覆盖为 15 | 玩家角色；渲染在墙（10）、墙外装饰和天花板尖刺（11）之上，浮尘（20）之下，贴墙时不会被墙挡住 |
-| Player/Glow | 暖色光晕贴图（排序 −2） | 场景里给实例追加的子物体，突出主角，跟随移动 |
-| HUD | HUD prefab 实例 | 血条、层数、流程面板 |
+| Player | `Prefabs/Shaft/ShaftPlayer.prefab` 的实例，场景里只覆盖了名字和位置 | 玩家角色，结构见下表 |
+| HUD | `Prefabs/Shaft/ShaftHUD.prefab` 的实例 | 血条、层数、流程面板 |
 | EventSystem | EventSystem + InputSystemUIInputModule | 让 UI 按钮能被点击 |
 | Audio | AudioSource + ShaftAudio | 角色与流程音效 |
+
+**ShaftPlayer prefab**（`Assets/Prefabs/Shaft/ShaftPlayer.prefab`）：本玩法的玩家，外观是嵌套进来的通用英雄 prefab。
+
+| 节点 | 内容 |
+|---|---|
+| ShaftPlayer（根） | Rigidbody2D（Gravity Scale 3，锁旋转）、BoxCollider2D（0.6 × 1.1，NoFriction）、PlatformerMovement（速度 5）、PlayerInputController、CharacterHealth、ShaftLandingHeal |
+| Pirate | 嵌套的 `Prefabs/Characters/Heroes/Pirate.prefab`（只有外观）；Render 的 Sorting Group 覆盖为 15：渲染在墙（10）、墙外装饰和天花板尖刺（11）之上，浮尘（20）之下，贴墙时不会被墙挡住 |
+| Glow | 暖色光晕贴图（排序 −2），突出主角，跟随移动 |
+
+换英雄：把 Pirate 子物体换成别的英雄 prefab，再把 Render 的 Sorting Group 设为 15。
 
 ### 4.4 平台 prefab 结构
 
@@ -208,22 +222,22 @@ Platform（基础）
 - 尖刺平台的 Spikes 是变体追加的子物体（整排尖刺贴图，不平铺 + Trigger 伤害区）。
 - 弹簧、易碎变体带 AudioSource，由平台自己播放音效。
 
-### 4.5 HUD prefab
+### 4.5 ShaftHUD prefab
 
-`Assets/Prefabs/UI/HUD.prefab`：Screen Space Overlay 画布，参考分辨率 1920 × 1080。
+`Assets/Prefabs/Shaft/ShaftHUD.prefab`：Screen Space Overlay 画布，参考分辨率 1920 × 1080。
 
 ```
-HUD（Canvas + CanvasScaler + GraphicRaycaster + GameFlowPanels）
+HUD（Canvas + CanvasScaler + GraphicRaycaster + ShaftFlowPanels）
 ├ Vignette（全屏四角压暗，在其他 HUD 元素下面）
 ├ Hearts（HorizontalLayoutGroup + HeartBar）
 │  └ Heart（底图）/ Fill（填充图，Filled）   ← 样板心，运行时按最大血量复制
-├ Floor（Text + FloorLabel）
+├ Floor（Text + ShaftFloorLabel）
 ├ StartPanel  / Hint、Best
 ├ PausePanel  / Frame（木框）、Title、ResumeButton、RestartButton
 └ OverPanel   / Frame（木框）、Title、Floor、Best、NewRecord、RestartButton
 ```
 
-HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefab 不能引用场景物体，所以这些引用（HeartBar.health、FloorLabel.game、GameFlowPanels.game）作为**场景里 HUD 实例的覆盖值**保存。
+HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefab 不能引用场景物体，所以这些引用（HeartBar.health、ShaftFloorLabel.game、ShaftFlowPanels.game）作为**场景里 HUD 实例的覆盖值**保存。
 
 ### 4.6 渲染顺序（Sorting Order，从后到前）
 
@@ -241,6 +255,8 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | HUD | 屏幕空间 UI，始终在最上层（底层是暗角） |
 
 新增显示内容时按这张表决定排序，避免互相遮挡。
+
+排序层级（Order in Layer）相同、画面又重叠时，按 Y 决定前后：Y 越小越靠前。这是项目的 Graphics 设置（Transparency Sort Mode = Custom Axis (0, 1, 0)），为迷宫玩法设的，本玩法里只影响互相重叠的墙外装饰（同为 11）。
 
 ### 4.7 ShaftConfig
 
@@ -270,9 +286,9 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 
 ### 5.3 落地判定
 
-"角色站在某碰撞框顶面上" = 角色碰撞框底边 ≥ 对方顶边 − 0.05。这个判定只有一份：`CharacterMovement.IsOnTopOf`，平台效果基类 `PlatformEffect` 也调用它。
+"角色站在某碰撞框顶面上" = 角色碰撞框底边 ≥ 对方顶边 − 0.05。这个判定只有一份：`PlatformerMovement.IsOnTopOf`，平台效果基类 `PlatformEffect` 也调用它。
 
-### 5.4 击落（CharacterMovement.DropThroughPlatform）
+### 5.4 击落（PlatformerMovement.DropThroughPlatform）
 
 1. 角色从上方落到任何碰撞框上时，记下它（最近站过的平台）。
 2. 碰到勾选了 Drop Through 的 DamageZone（天花板尖刺）：只对这一块平台调用 `Physics2D.IgnoreCollision`。
@@ -320,8 +336,8 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 平台上升，而不是整个世界下移卷屏 | 摄像机、墙、角色都静止，规则直观；上升用运动学刚体，角色由物理自然托住 |
 | 尺寸、范围全部由场景物体决定 | 所见即所得，策划在编辑器里调；避免代码和场景各存一份数值 |
 | 平台用基础 prefab + 变体 | 共性（碰撞、单向、贴图）改一处全部生效；变体之间的差异以覆盖值显示，一目了然 |
-| 回血计数放在角色上（LandingHeal），平台只做标记 | 回血节奏是角色的规则；哪些平台算安全平台由平台自己声明 |
-| CharacterHealth 与 LandingHeal 分开 | 血量是通用组件，可用于任何角色；按落地回血是本玩法专属规则 |
+| 回血计数放在角色上（ShaftLandingHeal），平台只做标记 | 回血节奏是角色的规则；哪些平台算安全平台由平台自己声明 |
+| CharacterHealth 与 ShaftLandingHeal 分开 | 血量是通用组件，可用于任何角色；按落地回血是本玩法专属规则 |
 | 击落：只穿刚站过的那一块平台，掉到它下方即恢复 | 最初用"0.5 秒内不和平台层碰撞"的时间窗口，结果会多穿一块，或弹簧离得远时穿不过去，合适时长还会随速度、弹力变化。改为针对具体平台后与时间无关，行为确定 |
 | 删除 Platform 物理层和 Exclude Layers | 新的击落机制直接认"刚站过的碰撞框"，不需要按层区分 |
 | 天花板拆成尖刺区（Trigger）+ 子节点实体墙 | 一个物体只做一件事；实体墙做厚防止运动学平台把角色从天花板挤穿 |
@@ -333,9 +349,12 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 墙和墙外的岩洞画成一体，竖井背景单独一层 | 墙外是墙的一部分，与墙同速；竖井深处是远景，慢速滚动形成纵深 |
 | 墙的贴图挪到 Visual 子节点 | 碰撞框固定不动，只滚动贴图，与平台的 Visual 结构一致 |
 | 浮尘层复用 ScrollingLoop（倍率 > 1） | 不用粒子系统也能做出前景层次，零新增代码 |
-| 主角的渲染顺序高于墙 | 角色碰撞框（0.6 宽）比美术窄，贴墙时美术会伸进墙的范围；角色在墙前面绘制才不会被遮挡。只在场景实例上覆盖，不改通用角色 prefab |
-| 主角光晕作为场景里 Player 实例的追加子物体 | 属于本玩法的表现，不改通用的角色 prefab |
+| 主角的渲染顺序高于墙 | 角色碰撞框（0.6 宽）比美术窄，贴墙时美术会伸进墙的范围；角色在墙前面绘制才不会被遮挡。在 ShaftPlayer 里覆盖嵌套英雄的排序，不改通用英雄 prefab |
+| 玩家做成玩法专属的 ShaftPlayer prefab，英雄只作为嵌套的外观 | 原先物理、移动、输入挂在通用的 Pirate prefab 上，场景里再追加血量、回血、光晕；迷宫玩法加入后，同一个 Pirate 要在另一个场景里删组件再加组件，非常乱。现在英雄 prefab 只有外观（和其他 4 个英雄一致），物理、移动、血量、光晕都属于玩法，放进 ShaftPlayer；场景实例只覆盖名字和位置 |
+| 输入组件改为各玩法通用 | 输入只是"按键 → 移动意图"，和玩法无关；改为读 2D 方向和冲刺，交给 `ICharacterMotor`。本玩法的 `PlatformerMovement` 只用横向分量、忽略冲刺 |
+| 脚本改名：`CharacterMovement` → `PlatformerMovement`，`LandingHeal` → `ShaftLandingHeal`，`FloorLabel` / `GameFlowPanels` → `ShaftFloorLabel` / `ShaftFlowPanels` 并移到 `Scripts/Shaft/UI/`，`HUD.prefab` → `Prefabs/Shaft/ShaftHUD.prefab` | 加入迷宫玩法后，通用组件和玩法专属组件要一眼分清：移动组件按移动方式命名（与 `TopDownMovement` 对称）；名字像通用组件的专属脚本加 `Shaft` 前缀（不用下划线，Inspector 显示为"Shaft Landing Heal"）。改名保留了 GUID，场景和 prefab 引用不变 |
 | 墙外装饰独立成随机物件（DecorField），不画进墙图 | 墙图看得见的部分有限且固定循环，独立装饰才能彻底打破重复；外观用场景里的样板物体定义，范围用标记点定义，符合所见即所得 |
+| 项目 Graphics 的排序轴改为按 Y | 迷宫玩法需要 Scene 视图也按 Y 排序。本玩法的前后关系由排序层级决定，只有同为 11 的墙外装饰互相重叠时会改为下面的画在前面，看起来更自然 |
 | 暗角放在 HUD 里而不是场景里 | 屏幕空间 UI 自动适配任意宽高比；在 HUD 最底层，不压住血条和文字 |
 
 ---
@@ -346,20 +365,20 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 |---|---|
 | 调难度、加减阶段 | `Configs/ShaftConfig.asset`：Stages 里改各阶段数值；"添加阶段"复制最后一档后改起始层 |
 | 调每几块算一层 | ShaftConfig → Platforms Per Floor |
-| 调角色移动速度、最大下落速度 | 场景里 Player → CharacterMovement |
-| 调血量、无敌时间 | Player → CharacterHealth |
-| 调回血节奏 | Player → LandingHeal（每踩几块回一次、每次回多少） |
+| 调角色移动速度、最大下落速度 | `ShaftPlayer` prefab → PlatformerMovement |
+| 调血量、无敌时间 | `ShaftPlayer` prefab → CharacterHealth |
+| 调回血节奏 | `ShaftPlayer` prefab → ShaftLandingHeal（每踩几块回一次、每次回多少） |
 | 调某种平台的效果 | 对应变体 prefab 上的效果组件（传送带速度、弹力、碎裂延迟、抖动幅度） |
 | 新增一种平台 | 在 `Prefabs/Shaft` 里基于 Platform 新建变体 → 追加效果组件（要计入回血就加 PlatformHeal）→ 在 ShaftConfig 各阶段里加上它和权重 |
 | 新增一种平台尺寸 | 新建变体后同时改碰撞框和 Visual 贴图的尺寸；生成时会按碰撞框宽度放进两墙之间 |
 | 调场地大小、尖刺、生成 / 回收位置 | 直接在场景里移动或缩放 Arena 下的物体 |
-| 改按键 | ShaftGame（开始 / 暂停 / 重开）、Player → PlayerInputController（移动） |
+| 改按键 | ShaftGame（开始 / 暂停 / 重开）、`ShaftPlayer` prefab → PlayerInputController（移动） |
 | 换音效 | 平台音效：弹簧 / 易碎变体上的 AudioSource；其他：场景 Audio 物体上的 ShaftAudio |
 | 调震屏 | Main Camera → CameraShake（幅度、时长） |
 | 调墙外装饰 | Arena/LeftDecor、RightDecor：DecorField 上的贴图列表、间距范围、是否随机翻转；拖动 RangeLeft / RangeRight 改出现范围；改 Template 的 SpriteRenderer 调颜色和排序 |
 | 调墙 / 背景滚动快慢 | 对应 Visual / ShaftBackground 上 ScrollingLoop 的 Speed Multiplier |
 | 换墙 / 背景贴图 | 换对应 SpriteRenderer 的贴图，并保证节点高度 ≥ 10.8 + 2 块贴图高度 |
-| 改界面样式和文字 | 打开 `Prefabs/UI/HUD.prefab` 编辑；文字格式在 FloorLabel、GameFlowPanels 上 |
+| 改界面样式和文字 | 打开 `Prefabs/Shaft/ShaftHUD.prefab` 编辑；文字格式在 ShaftFloorLabel、ShaftFlowPanels 上 |
 
 ---
 

@@ -5,7 +5,7 @@ using UnityEngine;
 /// 同一块平台反复落地（如在弹簧上连续弹跳）只计一次；受伤后计数清零重新开始。
 /// </summary>
 [RequireComponent(typeof(CharacterHealth))]
-public class LandingHeal : MonoBehaviour
+public class ShaftLandingHeal : MonoBehaviour
 {
     [Tooltip("每踩多少块安全平台回一次血")]
     [SerializeField, Min(1)] private int landingsPerHeal = 3;

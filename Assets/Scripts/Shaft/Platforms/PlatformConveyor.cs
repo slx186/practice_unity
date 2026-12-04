@@ -13,7 +13,7 @@ public class PlatformConveyor : MonoBehaviour
     private void OnCollisionStay2D(Collision2D collision)
     {
         if (collision.rigidbody == null || !PlatformEffect.IsFromAbove(collision)) return;
-        if (collision.rigidbody.TryGetComponent(out CharacterMovement movement))
+        if (collision.rigidbody.TryGetComponent(out PlatformerMovement movement))
             movement.AddCarry(speed);
     }
 }

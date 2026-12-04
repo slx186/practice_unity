@@ -18,6 +18,6 @@ public abstract class PlatformEffect : MonoBehaviour
     /// <summary>碰撞的另一方是否站在本平台顶面上（脚底不低于顶面）。</summary>
     public static bool IsFromAbove(Collision2D collision)
     {
-        return CharacterMovement.IsOnTopOf(collision.collider, collision.otherCollider);
+        return PlatformerMovement.IsOnTopOf(collision.collider, collision.otherCollider);
     }
 }

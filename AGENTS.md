@@ -4,11 +4,16 @@
 
 ## 项目
 
-Unity 6 练习工程。当前主要内容是"是男人就下100层"玩法，场景 `Assets/Scenes/Scene_01.unity`。
+Unity 6 练习工程，包含两个小游戏，每个游戏的文档放在各自的目录里：
+
+| 玩法 | 场景 | 文档目录 |
+|---|---|---|
+| 是男人就下100层 | `Assets/Scenes/Scene_01.unity` | `Docs/Shaft/` |
+| 迷宫逃脱 | `Assets/Scenes/Scene_02.unity` | `Docs/Maze/` |
 
 ## 项目文档（必须保持最新）
 
-文档在 `Docs/Shaft/`：
+每个文档目录下都有同样的两个文件：
 
 | 文件 | 内容 |
 |---|---|
@@ -26,7 +31,18 @@ Unity 6 练习工程。当前主要内容是"是男人就下100层"玩法，场�
 ### 美术资源存放
 
 - AI 生成的原图、概念图放在 `ArtSource/`（Assets 外，Unity 不导入）；`Assets/` 里只放处理好的最终资源。
-- 美术规格、提示词、后期处理流程见 `Docs/Shaft/Art.md`。
+- 美术规格、提示词、后期处理流程见各玩法的 `Art.md`。
+
+## 代码与资源的组织
+
+| 类别 | 放在哪 | 命名 |
+|---|---|---|
+| 通用脚本（多个玩法可用） | `Scripts/Characters`、`Input`、`Effects`、`UI` | 不带玩法前缀；同类的不同实现按做法区分（如 `PlatformerMovement` / `TopDownMovement`） |
+| 玩法专属脚本 | `Scripts/<玩法>/`（含其 `UI/`） | 名字看起来像通用组件的，类名以玩法名开头（如 `ShaftLandingHeal`）；不用下划线 |
+| 角色 | 英雄 prefab（`Prefabs/Characters/Heroes/`）只放外观；每个玩法有自己的玩家 prefab（如 `ShaftPlayer`、`MazePlayer`），挂物理、移动、输入和玩法组件，英雄作为嵌套子物体 | — |
+| 玩法专属 prefab | `Prefabs/<玩法>/` | 同脚本规则 |
+
+- 改脚本名或移动资源时保留 `.meta`（GUID 不变），场景和 prefab 的引用就不会断。
 
 ### 写法
 

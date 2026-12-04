@@ -3,9 +3,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 流程界面：按 ShaftGame 的状态显示开始提示 / 暂停面板 / 结算面板，并填写层数和最高纪录。
-/// 只负责显示和把按钮点击转给 ShaftGame，不做流程判断。面板的样式、位置以 HUD prefab 里摆的为准。
+/// 只负责显示和把按钮点击转给 ShaftGame，不做流程判断。面板的样式、位置以 ShaftHUD prefab 里摆的为准。
 /// </summary>
-public class GameFlowPanels : MonoBehaviour
+public class ShaftFlowPanels : MonoBehaviour
 {
     [SerializeField] private ShaftGame game;
 

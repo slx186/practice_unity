@@ -16,7 +16,7 @@ public class PlatformBounce : PlatformEffect
 
     protected override void OnLanded(Rigidbody2D character)
     {
-        if (!character.TryGetComponent(out CharacterMovement movement)) return;
+        if (!character.TryGetComponent(out PlatformerMovement movement)) return;
         movement.Launch(bounceSpeed);
         sound.Play();
     }
