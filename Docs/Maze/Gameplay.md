@@ -1,7 +1,7 @@
 # 迷宫逃脱 · 玩法与技术
 
-> 场景：`Assets/Scenes/Scene_02.unity`　引擎：Unity 6000.3（URP 2D Renderer、2D 物理、Tilemap、Input System）　平台：PC，基准分辨率 1920 × 1080
-> 状态：**M1 白模**。本文档随代码同步维护：玩法或代码有改动时，在同一轮更新对应章节。
+> 场景：`Assets/Scenes/Scene_02.unity`　引擎：Unity 6000.3（URP、2D 物理、Tilemap、Input System）　平台：PC，基准分辨率 1920 × 1080
+> 状态：**M3 进行中**：流程、出口、新迷宫已完成；镜头边界（Cinemachine）待接入。本文档随代码同步维护：玩法或代码有改动时，在同一轮更新对应章节。
 
 ---
 
@@ -11,7 +11,7 @@
 
 **参考**：[10 Blaze Escape](https://rawg.io/games/10-blaze-escape)（3D 第一人称）。只参考它的**流程模式**（在迷宫中探索 → 完成目标 → 逃出，期间有威胁追赶），不照搬具体玩法和美术。
 
-**核心循环（当前范围）**：探索迷宫 → 视野受墙遮挡，看不到墙后 → 找路 → 到达出口 → 胜利。
+**核心循环（当前范围）**：探索迷宫 → 视野被墙挡住，看不到墙后 → 找路 → 到达出口 → 胜利。
 
 **后续扩展（待定）**：逃出条件（火把，或机关解谜）、鬼怪追逐（类型和数量都不限）、伤害机关与生命值、躲藏。
 
@@ -19,13 +19,14 @@
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| M0 | 文档、Renderer2D、场景骨架 | 完成 |
-| M1 | 迷宫 Tilemap（白模）、玩家俯视移动、冲刺与体力、相机跟随、Y 排序遮挡 | 已实现，待在 Unity 里验证 |
-| M2 | 视野：暗环境 + 玩家光源 + 墙体阴影 | 未开始 |
-| M3 | 出口与流程（开始 / 暂停 / 胜利 / 重开） | 未开始 |
+| M0 | 文档、场景骨架 | 完成 |
+| M1 | 迷宫（白模）、玩家俯视移动、冲刺与体力、相机跟随、遮挡 | 完成 |
+| M2 | 视野：暗环境 + 眼睛光源 + 墙体阴影 + 探索记忆 | 完成（2D 版问题是结构性的，改用 3D 方案，见 §6） |
+| M2.5 | 迁移到"3D 场景 + 2D 美术"，清理 2D 视野方案 | 完成 |
+| M3 | 出口与流程（开始 / 暂停 / 胜利 / 重开）；重新设计迷宫（3 格通道、房间）；镜头边界 | 流程、出口、迷宫已完成；镜头边界待接入（Cinemachine 包已加入，等导入后接线） |
 | M4 | 逃出条件（火把或机关解谜，待定） | 待设计 |
-| M5 | 威胁：鬼怪 AI、伤害机关、生命值、失败流程 | 待设计 |
-| M6 | 氛围（音效、暗角、心跳）、正式美术 | 待设计 |
+| M5 | 威胁：鬼怪 AI（只在视线内显示）、伤害机关、生命值、失败流程 | 待设计 |
+| M6 | 氛围（音效、暗角、心跳）、正式美术、性能优化（§8） | 待设计 |
 
 ---
 
@@ -37,7 +38,11 @@
 |---|---|---|
 | 移动（8 方向，斜向不加速） | WASD、方向键、手柄左摇杆 | `MazePlayer` prefab → `PlayerInputController` 的 Move |
 | 冲刺（按住） | Left Shift、手柄左扳机 | `MazePlayer` prefab → `PlayerInputController` 的 Sprint |
-| 开始 / 暂停 / 重开 | 未实现（M3） | — |
+| 开始 | 任意键 | Scene_02 → MazeGame 的 Start |
+| 暂停 / 继续 | Esc | MazeGame 的 Pause |
+| 重开 | R（只在暂停和逃出成功时生效；进行中按了不算，避免误触） | MazeGame 的 Restart |
+
+暂停面板、胜利面板上的按钮也可以用鼠标点。
 
 ### 2.2 冲刺与体力
 
@@ -49,15 +54,27 @@
 | 体力耗尽进入"力竭"，恢复到一定比例前不能冲刺 | 恢复到 30% 才能再冲 |
 | HUD 左下角显示体力条，力竭时变红 | — |
 
-### 2.3 视野
+### 2.3 视野：看得见 ≠ 看得清
 
-M2 实现。规划：场景整体很暗，只有玩家身边一圈是亮的；光被墙挡住，墙后看不到。当前 M1 是全亮的。
+| 区域 | 表现 | 给玩家的信息 |
+|---|---|---|
+| 视线内 | 暖色光，清晰，有细节 | 这里现在安全还是危险 |
+| 去过、现在看不见 | 冷色暗蓝，能分辨墙和路的轮廓 | 路往哪走，但不知道那里现在有什么 |
+| 没去过 | 全黑 | 不会提前看到别的路线，迷宫要靠自己摸索 |
+| 鬼怪、道具（M5） | 只在视线内显示 | 恐怖感的来源：看得到走廊，看不到走廊里有没有东西 |
 
-### 2.4 胜负
+- "视线内"严格按角色眼睛：光照到的地方就是角色看得到的地方；墙背对角色的一面、墙顶、被墙挡住的区域都是暗的。
+- 主角本身不受灯光影响，在暗处也始终清晰。
+- 去过的地方若也全黑，玩家会失去空间感，挫败感大于恐怖感；冷暖对比本身就直观地标出"哪里看得见"。
+
+### 2.4 流程与胜负
+
+等待开始（角色不能动，显示"按任意键开始"和最快纪录）→ 进行中（计时，可暂停）→ 逃出成功（冻结角色，显示结算）→ 按 R 或点按钮重开。进行中要重开，先按 Esc 暂停。
+
 
 | 结果 | 条件 | 状态 |
 |---|---|---|
-| 胜利 | 进入出口触发区 | M3 |
+| 胜利（逃出成功） | 进入出口触发区；显示用时和最快纪录（存本机，键 `Maze.BestTime`），打破纪录时显示"新纪录" | 已实现 |
 | 失败 · 被抓 | 碰到鬼，立即死亡 | M5 |
 | 失败 · 血量耗尽 | 碰到伤害机关会掉血，血量为 0 时死亡 | M5 |
 
@@ -67,16 +84,28 @@ M2 实现。规划：场景整体很暗，只有玩家身边一圈是亮的；�
 
 | 原则 | 落到本项目 |
 |---|---|
-| 所见即所得 | 迷宫的墙、通道位置由场景里的 Tilemap 决定；玩家的碰撞大小由 MazePlayer 上的 CapsuleCollider2D 决定。代码不另存地图数据，将来 AI 寻路也直接读 Tilemap |
-| 优先用引擎能力 | 墙体碰撞用 TilemapCollider2D；遮挡用 Renderer2D 的 Transparency Sort Axis；视野（M2）用 2D Light + Shadow Caster 2D；胜利判定（M3）用 Trigger 回调 |
+| 3D 空间、2D 美术 | 遮挡、光照、视线这些空间关系交给 3D 引擎按真实位置计算；画面仍是 2D 手绘贴图和 Spine 角色，镜头是星露谷式 3/4 俯视 |
+| 所见即所得 | 迷宫布局由场景里的 Walls Tilemap 决定（刷 `Wall` Tile 生成 3D 墙块，同时提供碰撞）；玩家碰撞大小由 MazePlayer 上的 CapsuleCollider2D 决定。代码不另存地图数据，将来 AI 寻路也直接读 Tilemap |
+| 优先用引擎能力 | 碰撞用 TilemapCollider2D；遮挡用深度缓冲；视野用 3D 点光源 + 实时阴影；探索记忆用 URP Decal；高光压缩用色调映射；胜利判定（M3）用 Trigger 回调 |
 | 地图是预置的 | 迷宫搭好后存进场景，每次开局都一样，不在运行时生成 |
-| 复用通用模块 | 主角外观沿用 Pirate prefab，嵌套在本玩法的 MazePlayer prefab 里；通用逻辑放在 `Scripts/Characters`、`Scripts/Input`、`Scripts/Effects`、`Scripts/UI`，迷宫专属逻辑以后放在 `Scripts/Maze` |
+| 复用通用模块 | 主角外观沿用 Pirate prefab，嵌套在本玩法的 MazePlayer prefab 里；通用逻辑放在 `Scripts/Characters`、`Input`、`Effects`、`UI`，迷宫专属逻辑以后放在 `Scripts/Maze` |
 
 ---
 
 ## 4. 技术结构
 
-### 4.1 脚本
+### 4.1 空间约定（新增立体物体必须遵守）
+
+| 约定 | 内容 |
+|---|---|
+| 地面 | 世界 Z = 0 的平面；平面上的位置用 X、Y，1 格 = 1 单位 |
+| 高度 | 朝 **-Z**（朝向相机）。物理（2D）只在 XY 上计算，高度只影响画面和光照 |
+| **高度换算** | 相机把高度按 `heightScale = 0.3` 显示：**世界高度 = 画面上想要的高度 ÷ 0.3**。例：墙画面上 1.2 格 → 世界高 4；人物画面上 1.1 格 → 高度方向缩放 3.33。门、道具、鬼怪都按这个比例做，否则遮挡和光照会错 |
+| 立着的 2D 物体（人物、以后的鬼怪） | Spine / 精灵绕 X 轴转 -90°"站起来"，正面朝南（-Y）面向相机，高度方向缩放 3.33；用不受光材质；关闭投影 |
+
+为什么要"拉高"：点光源的地面亮度约正比于"光源高度 ÷ 距离³"。光源离地 1 时，脚下和 6 格外差约 200 倍；把所有高度同比例放大约 3.3 倍（光源离地 3.3、仍是墙高的 0.83），差距降到约 5 倍。同比例拉伸不改变任何遮挡关系，相机再按 0.3 压回去，画面看起来不变。
+
+### 4.2 脚本
 
 | 脚本 | 目录 | 职责 |
 |---|---|---|
@@ -85,63 +114,138 @@ M2 实现。规划：场景整体很暗，只有玩家身边一圈是亮的；�
 | `CharacterStamina` | Characters | 体力：消耗、延迟恢复、力竭门槛 |
 | `SpineCharacterView` | Characters | Spine 表现层，读 `ICharacterMotor` 驱动 run 动画和左右朝向（两个玩法共用） |
 | `PlayerInputController` | Input | 各玩法通用：读 Move（2D）/ Sprint 输入，转交同节点的 `ICharacterMotor` |
-| `CameraFollow` | Effects | 挂在 CameraRig 上平滑跟随目标。相机是它的子节点，以后加震屏只动子节点，互不干扰 |
+| `CameraFollow` | Effects | 挂在 CameraRig 上平滑跟随目标（只动 XY）。相机是它的子节点，以后加震屏只动子节点 |
+| `ObliqueCamera` | Effects | 斜视正交投影：相机正对地面，把高度按 `heightScale` 错切到画面上方（§5.2） |
+| `ExplorationMap` | Effects | 探索记忆：记录去过的地方，用 Decal 把没去过的地方涂黑（§5.4） |
 | `StaminaBar` | UI | 按体力比例横向缩放填充条，力竭换色 |
+| `MazeGame` | Maze | 流程状态机：等待开始 → 进行中（计时、暂停）→ 逃出成功；记录最快用时；重开 |
+| `MazeExit` | Maze | 出口：Trigger 碰撞框，玩家进入时发出 `Reached` |
+| `MazeFlowPanels` | Maze/UI | 按 MazeGame 的状态显示开始提示 / 暂停 / 逃出成功面板，填写用时和纪录 |
 
-以上都是通用脚本（放在 Characters / Input / Effects / UI，不带玩法前缀），本玩法目前还没有专属脚本。以后的专属脚本放在 `Scripts/Maze/`，其中名字看起来像通用组件的，类名以 `Maze` 开头。
+前 9 个是通用脚本（不带玩法前缀）；`Maze*` 是本玩法专属，放在 `Scripts/Maze/`。
 
 **血量**：M5 加伤血机关时，直接给 MazePlayer 挂通用的 `CharacterHealth`（和 Shaft 共用），不另做一套。
 
-### 4.2 渲染：Maze_Renderer2D
+### 4.3 渲染设置
 
 | 项 | 做法 |
 |---|---|
-| 渲染器 | `Assets/Settings/Maze_Renderer2D.asset`，在 `PC_RPAsset` 和 `Mobile_RPAsset` 的 Renderer List 里排第 2 个（索引 1）。只有 Scene_02 的 Main Camera 选它，默认渲染器不变，Scene_01 不受影响 |
-| 排序 | Transparency Sort Mode = Custom Axis (0, 1, 0)：Y 越小越靠前 |
-| 灯光 | 场景里有一个 Global Light 2D（白色，强度 1，M1 全亮）。M2 再调暗并加玩家光源和阴影 |
-| 材质 | Tilemap 用 `Sprite-Lit-Default`，受 2D 灯光影响。Spine 主角用的是内置管线的 shader，不受 2D 灯光影响（见 §7） |
+| 渲染器 | `Assets/Settings/Maze_Renderer.asset`：`PC_Renderer` 的复制，渲染路径 **Forward**，开启 Decal 渲染功能（DBuffer，只影响 Albedo）。在 `PC_RPAsset` / `Mobile_RPAsset` 的 Renderer List 里排第 2 个（索引 1），只有 Scene_02 的相机使用。不用 Forward+：它按标准投影做光源分块剔除，斜切投影下点光源会被错误剔除，画面全黑 |
+| 管线 | `PC_RPAsset` 开启附加光源阴影和软阴影，阴影图集 4096（Shaft 没有灯光，不受影响） |
+| 后期 | 场景里全局的 `PostProcessVolume` 使用 `Assets/Settings/Maze_VolumeProfile.asset`：只有 Tonemapping = Neutral（不改变配色、保留暗部），把近处的高光柔和压下来；相机开启后期处理 |
+| 环境光 | Scene_02 的 Lighting → Environment：Flat，偏冷的暗蓝 (0.2, 0.23, 0.32)（按场景保存，不影响其他场景） |
 
-### 4.3 迷宫 Tilemap
+### 4.4 迷宫：Tilemap 与资源
 
 ```
 Maze (Grid, Cell Size 1×1，原点在左下角)
-├── Ground  地面；Tilemap Renderer Chunk 模式，Order in Layer = -10；无碰撞
-└── Walls   墙；Tilemap Renderer Individual 模式（每格单独参与 Y 排序），Order = 0；TilemapCollider2D
+└── Walls  Tilemap（无 TilemapRenderer）+ TilemapCollider2D；物理层 Wall
+           每格刷 Wall Tile → 生成一个 Wall prefab（3D 墙块）
+Floor      一块铺满迷宫范围的面片（40 × 28），URP Lit，接收阴影
 ```
 
-| 资产 | 路径 | 说明 |
+| 资源 | 路径 | 说明 |
 |---|---|---|
-| `Floor` | `Assets/Art/Maze/Tiles/Floor.asset` | 普通 Tile，地面，无碰撞 |
-| `Wall` | `Assets/Art/Maze/Tiles/Wall.asset` | **Rule Tile**（`com.unity.2d.tilemap.extras`），整格碰撞。规则：下方是 Wall → 用 `Wall_Top` 贴图（整张墙顶）；否则用默认贴图 `Wall_Front`（下 1.5 格墙正面 + 上 0.5 格墙顶） |
-| `Maze_Palette` | `Assets/Art/Maze/Palettes/Maze_Palette.prefab` | 调色盘，里面放着 Floor 和 Wall 两枚图章。Ground 层刷 Floor，Walls 层刷 Wall |
+| `Wall` Tile | `Assets/Art/Maze/Tiles/Wall.asset` | 普通 Tile：Instanced Game Object = `Wall` prefab，碰撞 Grid（整格）；Sprite = `Wall_Preview`，只用于调色盘里的预览 |
+| `Wall` prefab | `Assets/Prefabs/Maze/Wall.prefab` | Body：Cube，世界高 4（画面 1.2 格），墙顶材质，投影子；Front：南面一张砖墙面片，`M_WallFront`，不投影子 |
+| 调色盘 | `Assets/Art/Maze/Palettes/Maze_Palette.prefab` | 只有一枚 Wall 图章；Active Tilemap 选 Walls 刷 / 擦 |
+| 材质 | `Assets/Art/Maze/Materials/` | `M_Floor`、`M_WallFront`、`M_WallTop`（URP Lit）；`M_ExplorationFog`（URP Decal 着色器） |
+| 贴图 | `Assets/Art/Maze/Textures/` | `T_Floor`、`T_WallFront`（普通贴图，可平铺） |
 
-- **刷墙**：只用 `Wall` 一枚图章，正面还是墙顶由 Rule Tile 根据下方邻格自动选，不用手动判断。
-- **2.5D 的做法**：墙贴图是 1 × 2 格，比碰撞格高出 1 格，向上压住北边那一整格。墙正面 1.5 格高，比人物（约 1.1 格）高一截。玩家走到墙的北侧时，脚底的 Y 比墙大，排在墙后面，身体被墙挡住、只露出头；走到墙的南侧时排在墙前面。代价是 2 格宽的通道，北边那一行会被南边的墙盖住。
-- **当前迷宫**：40 × 28 格。逻辑上是 13 × 9 个房格，通道宽 2 格，墙厚 1 格，带少量环路留给以后的追逐。玩家出生在左下角 (2, 2)。出口在 M3 加。
+**通道规格**（关卡设计必须遵守）
 
-### 4.4 场景层级（Scene_02）
+| 规则 | 原因 |
+|---|---|
+| 东西走向的通道至少 **3 格宽**（南北方向的宽度） | 南边的墙在画面上会往上挡住约 1.2 格（墙高），2 格宽的东西向通道只剩不到 1 格看得见，人走进去也几乎被挡住，看起来像堵死了 |
+| 南北走向的通道可以 **2 格宽**（窄道，制造压迫感） | 南北向通道两侧的墙不会往通道里挡 |
+| 通道和房间、通道和通道的**接口宽度 ≥ 通道宽度** | 接口只有 1 格时，画面上看得到开口，但胶囊碰撞框很难对准，玩家会觉得"有空当却过不去" |
+
+当前迷宫（M3 第一版，由 AI 设计，可用 Tile Palette 修改）：48 × 32 格。8 个房间（出生房在左下、出口房在右上）；主通道 3 格宽，2 格窄道只用在南北向的死胡同；5 条死胡同；中部和南部有环路，留给以后被追时绕圈；出生点到出口最短约 63 步。墙只铺在通道和房间外围一圈（366 块），更外面是空的——永远看不到，也走不进去。
+
+```
+                                                
+           #########                  ######### 
+           #.......####################...E...# 
+           #..................................# 
+    ########..................................# 
+    #.........................................# 
+    #..............###...####...#######.......# 
+    #..............# #...#  #...#     ######### 
+    #...############ #...#  #...#               
+    #...#            #...#  #...#         ####  
+    #...#            #...#  #####         #..#  
+  ###...###          #...#                #..#  
+  #.......############...####             #..#  
+  #.........................#             #..#  
+  #.........................#        ######..#  
+  #.........................##########.......#  
+  #.......########...........................#  
+  #.......#      #...........................#  
+  #...########   #...........................#  
+  #...#  #...#   #...#################.......#  
+  #...#  #...#   #...#  #..#    ######.......#  
+  #...#  #...#   #...#  #..#    #...#####...##  
+  #...#  #...#####...#  #..#    #...#   #...#   
+ ##...####...#.......####..######...##  #...#   
+ #......##...#.......................#  #...#   
+ #...................................#  #...#   
+ #...................................####...#   
+ #..S................#########..............#   
+ #......######.......#       #..............#   
+ #......#    #########       #..............#   
+ ########                    ################   
+                                                
+```
+`S` 出生点，`E` 出口，`.` 地面，`#` 墙。
+
+### 4.5 场景层级（Scene_02）
 
 | 节点 | 内容 |
 |---|---|
 | CameraRig | `CameraFollow`（目标 = Player，平滑 0.15 秒） |
-| CameraRig/Main Camera | 正交，Size 5.4，Renderer 索引 1（Maze_Renderer2D），背景近黑 |
-| Global Light 2D | 环境光 |
-| Maze | Grid + Ground / Walls 两层 Tilemap（见 §4.3） |
-| Player | `Prefabs/Maze/MazePlayer.prefab` 的实例，场景里只覆盖了名字和位置（见下表） |
-| HUD | Screen Space Overlay Canvas（参考分辨率 1920 × 1080）；左下角 StaminaBar（底条 + Fill） |
+| CameraRig/Main Camera | 正交 Size 6（画面高 12 格），位置 Z = -20（离地面 20），不旋转；`ObliqueCamera`（heightScale 0.3）；Renderer 索引 1（Maze_Renderer）；开启后期处理 |
+| Floor | 地面面片，位置和大小与地图范围一致（48 × 32） |
+| Maze | Grid；Walls（见 §4.4） |
+| Player | `Prefabs/Maze/MazePlayer.prefab` 的实例，场景里只覆盖了名字和位置（出生点 4.5, 4.5） |
+| Exit | `Prefabs/Maze/MazeExit.prefab` 的实例，位置 (42.5, 29.25)，出口房北墙前 |
+| MazeGame | `MazeGame`（玩家 = Player 的 PlayerInputController，出口 = Exit） |
+| EventSystem | EventSystem + InputSystemUIInputModule，让 UI 按钮能被点击 |
+| PostProcessVolume | 全局 Volume（Maze_VolumeProfile） |
+| ExplorationFog | `ExplorationMap` + Decal Projector（§5.4） |
+| HUD | `Prefabs/Maze/MazeHUD.prefab` 的实例；场景里覆盖了 `MazeFlowPanels.game` 和 `StaminaBar.stamina`（prefab 不能引用场景物体） |
+
+**MazeHUD prefab**（`Assets/Prefabs/Maze/MazeHUD.prefab`）：从 ShaftHUD 复制改出，白模阶段沿用它的面板和按钮贴图。
+
+```
+MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels）
+├ Vignette      全屏四角压暗
+├ StaminaBar    左下角体力条（底条 + Fill）
+├ StartPanel    "按任意键开始" + 最快纪录（没有纪录时隐藏）
+├ PausePanel    暂停：继续 (Esc) / 重开 (R)
+└ WinPanel      逃出成功：用时、最快纪录、新纪录标记、再来一局 (R)
+```
+
+**MazeExit prefab**（`Assets/Prefabs/Maze/MazeExit.prefab`）
+
+| 节点 | 内容 |
+|---|---|
+| MazeExit（根） | BoxCollider2D（Trigger，3 × 1.5）+ `MazeExit` |
+| Door | 竖立的面片（宽 3、世界高 4 = 画面 1.2 格），冷青色材质 `M_ExitDoor`（URP Lit），贴在北墙前 |
+| Glow | 点光源：冷青色，范围 5，强度 12，**不投影子**，离地 1.5。只照亮出口附近；没去过的地方被探索记忆涂黑，所以不会隔墙暴露出口 |
 
 **MazePlayer prefab**（`Assets/Prefabs/Maze/MazePlayer.prefab`）
 
 | 节点 | 内容 |
 |---|---|
 | MazePlayer（根） | Rigidbody2D（Gravity Scale 0，锁旋转）、CapsuleCollider2D（横向胶囊，脚底一条：0.72 × 0.22，偏移 y 0.11，NoFriction）、TopDownMovement、CharacterStamina、PlayerInputController |
+| Pirate | 嵌套的 `Prefabs/Characters/Heroes/Pirate.prefab`（只有外观）。按 §4.1 "站起来"：绕 X 轴 -90°，高度方向缩放 3.33，抬高 0.24（抵消 Spine 节点为 2D 对齐加的 -0.062 偏移，拉伸后约 0.21，否则脚会沉到地面下）；Spine 关闭投影，避免挡住自己的光 |
+| EyeLight | 3D 点光源（眼睛）：位置 (0, 0.11, -3.3)，即碰撞框中心正上方、离地 3.3（墙高 4 的 0.83，低于墙顶）；范围 14，强度 40，暖色，软阴影 |
 
-和 ShaftPlayer 对比：物理和输入组件相同；移动组件按移动方式区分（`TopDownMovement` / `PlatformerMovement`）；ShaftPlayer 多了 `CharacterHealth` 和本玩法专属的 `ShaftLandingHeal`，MazePlayer 多了 `CharacterStamina`。
-| Pirate | 嵌套的 `Prefabs/Characters/Heroes/Pirate.prefab`，只有外观 |
+和 ShaftPlayer 对比：物理和输入组件相同；移动组件按移动方式区分（`TopDownMovement` / `PlatformerMovement`）；ShaftPlayer 多了 `CharacterHealth` 和本玩法专属的 `ShaftLandingHeal`，MazePlayer 多了 `CharacterStamina` 和眼睛光源。
 
-### 4.5 数值放在哪
+### 4.6 数值放在哪
 
-目前没有 `MazeConfig`。行走速度、冲刺倍率、体力数值都是 `MazePlayer` prefab 上组件的 Inspector 字段（和 Shaft 里 `PlatformerMovement` / `CharacterHealth` 的做法一致）。等有了关卡级的纯数值（例如鬼的出现节奏）再建配置资产。
+没有 `MazeConfig`。行走速度、冲刺倍率、体力数值、眼睛光源都是 `MazePlayer` prefab 上组件的 Inspector 字段；环境光在 Scene_02 的 Lighting 设置里；高光压缩在 `Maze_VolumeProfile`。等有了关卡级的纯数值（例如鬼的出现节奏）再建配置资产。
 
 ---
 
@@ -153,17 +257,32 @@ Maze (Grid, Cell Size 1×1，原点在左下角)
 - 冲刺条件：按着冲刺键、正在移动、`CharacterStamina.TryDrain` 返回 true（力竭时返回 false）。三个条件都满足才乘以倍率。
 - 朝向：只有横向输入不为 0 时才更新 `FacingX`；纯上下移动保持上一次的左右朝向（Pirate 只有侧面动画）。
 
-### 5.2 体力（CharacterStamina）
+### 5.2 斜视相机与遮挡（ObliqueCamera）
 
-- `TryDrain(dt)`：扣体力并记下时间；扣到 0 进入力竭。
-- `Update`：距离上次消耗超过 `regenDelay` 才开始恢复；力竭状态下恢复到 `recoverRatio` 以上才解除。
+- 相机正对地面（不旋转），每帧在默认正交投影上乘一个错切矩阵：画面 y = 世界 y + heightScale × 高度。地面不被压扁，立着的面朝上显示，就是 3/4 俯视的画法。
+- 错切只改画面位置，不改深度，所以前后遮挡由深度缓冲按真实 3D 位置决定：人走到墙北侧会被墙挡住，在南侧时站在墙前面，不需要任何排序设置。
+- 相机到地面的距离取自相机自身的 Z 位置，不另存。
 
-### 5.3 遮挡排序
+### 5.3 视野（眼睛光源 + 实时阴影）
 
-- 玩家的 Pirate prefab 在 Render 节点上有 Sorting Group，节点位置就是脚底，所以按脚底 Y 参与排序。
-- Walls Tilemap 用 Individual 模式，每格按格子中心 Y 参与排序，和玩家在同一个 Sorting Layer / Order（0）里互相比较。Ground 在 -10，始终在最底下。
-- 玩家碰撞框和人物美术一样宽，所以贴着竖墙时美术不会伸进墙里；需要遮挡的只有"墙在玩家南边"这一种情况。
-- Scene 视图的相机用的是管线默认的 3D 渲染器，不走 `Maze_Renderer2D`。项目的 Graphics 设置（Transparency Sort Mode = Custom Axis (0, 1, 0)）也设成了按 Y 排序，所以 Scene 视图里墙和人物的前后关系和 Game 视图一致，刷地图时看到的就是实际效果。
+- 视野就是光照：眼睛光源照得到的地方 = 角色看得到的地方。阴影由引擎从光源位置往 6 个方向渲染阴影贴图得出，按像素、边缘平滑。
+- 光源低于墙顶，所以墙顶照不到；墙背对光源的面（法线朝外）不受光；被墙挡住的地面在阴影里。
+- 墙块 Body 投影子、Front 面片不投（避免重复）；地面接收阴影。
+- 视线外的地方只剩环境光（冷色暗蓝），显示"去过的地方"的轮廓（没去过的由 §5.4 涂黑）。
+- 色调映射（Neutral）把近处超亮的部分柔和压下来，所以光强可以调高，让远处够亮。
+
+### 5.4 探索记忆（ExplorationMap + Decal）
+
+- **记录**：一张覆盖地图的贴图（范围取自 Walls Tilemap，每格 2 × 2 像素，双线性放大），alpha 1 = 没去过。视点（EyeLight 的位置）到地面像素之间没被 Wall 层挡住、且在 EyeLight 的 Range 内，这个像素就算去过；同时揭开一格内的墙像素，走廊两侧的墙顶留在记忆里。只检测还没去过的像素；视点移动超过 0.25 格才重新检测。
+- **显示**：URP Decal Projector 从地面上方往 +Z 投，把贴图投到地面和墙上，没去过的地方 Albedo 变黑（受光也是黑的）。按世界坐标取样，边缘柔和。墙正面落在它前方那一格地面的位置，走廊去过了墙面也跟着显示。投影框运行时按地图范围摆好。
+- 人物用不受光材质，不受贴花影响。
+
+### 5.5 流程（MazeGame）
+
+- 开局 `PlayerInputController` 关闭（角色不能动）；按开始键后打开并开始计时（只在进行中累计 `Time.deltaTime`）。
+- 暂停：`Time.timeScale = 0`，关闭输入；继续时恢复。重开键只在暂停和逃出成功时响应。重开：恢复时间缩放后按 build index 重新加载当前场景（Scene_02 已加入 Build Settings）。
+- `MazeExit` 只报告"玩家到了"；`MazeGame` 收到后若在进行中，关闭输入、比较并保存最快用时、切到逃出成功。
+- 界面只读 `MazeGame` 的状态和数据（`MazeFlowPanels`），不参与判断。
 
 ---
 
@@ -171,22 +290,35 @@ Maze (Grid, Cell Size 1×1，原点在左下角)
 
 | 决策 | 原因 |
 |---|---|
-| 新增 Renderer2D，只给 Scene_02 用 | 视野遮挡需要 2D 灯光和阴影，排序轴也要单独设。Shaft 不需要光影，继续用原来的 Universal Renderer，互不影响 |
 | 迷宫预置，不随机生成 | 解谜和追逐需要精心设计的路线；也符合"所见即所得" |
 | 主角沿用 Shaft 的 Spine 角色 | 复用现有资源；俯视下只用侧面动画 |
 | 生命值、鬼、机关、躲藏延后 | 先把迷宫、视野、逃出的基础流程跑通，再决定逃出条件走火把路线还是机关解谜路线 |
 | 视角借鉴星露谷（3/4 俯视），但不做像素风 | 需要纵深感，美术风格另定 |
 | 新建 `TopDownMovement`，不改 `PlatformerMovement` | 后者是平台跳跃逻辑（重力、单向平台、击落），和俯视移动没有共同点；两者共用 `ICharacterMotor` 接口，`SpineCharacterView` 只写一份 |
-| 血量不拆分，以后直接复用通用的 `CharacterHealth`；Shaft 的平台移动改名为 `PlatformerMovement` | 两个玩法的差异体现在"挂了哪些组件"上，组件本身不分玩法；移动组件按移动方式命名，和 `TopDownMovement` 对称，在 prefab 里一眼分清 |
-| 输入组件各玩法通用（`PlayerInputController`），删掉了 `TopDownInputController` | 输入只是"按键 → 移动意图"，和玩法无关；两个玩法各写一份是重复实现。移动组件用不到的输入（平台跳跃的纵向、冲刺）由移动组件自己忽略 |
-| 英雄 prefab 只有外观，每个玩法有自己的玩家 prefab（MazePlayer / ShaftPlayer）嵌套英雄 | 最初在场景里对 Pirate 实例删组件再加组件，结构混乱。物理、碰撞框、移动属于玩法，不属于角色长相；换英雄只换嵌套子物体，不用为"英雄 × 玩法"建一堆变体 |
-| 墙用 Rule Tile，调色盘只放 Floor 和 Wall 两枚图章 | 最初用两枚普通墙 Tile，刷图时要手动判断用正面还是墙顶，容易刷错；Rule Tile 根据邻格自动选，也是 Unity 2D 项目刷墙的常规做法 |
-| 地面去掉棋盘格，只用一枚 Floor | 棋盘格是脚本生成时加的，手工刷图不会这样做；地面贴图自带格线，移动仍然看得出来 |
-| 墙贴图比碰撞格高 1 格（墙正面 1.5 格） | 用来做"走到墙后被挡住"的立体感。最初只高 0.5 格、正面 1 格，实际看墙比人物矮、压迫感不够；加高后墙比人高，代价是 2 格宽通道的北边一行被盖住。如果太挤，以后把通道加宽到 3 格（要重刷迷宫） |
-| 项目全局排序也设为按 Y（Graphics → Transparency Sort Mode = Custom Axis (0, 1, 0)） | Scene 视图相机不用 `Maze_Renderer2D`，原先按默认规则排序，墙与墙、墙与人物的叠放顺序是乱的，刷地图时看到的和游戏里不一样。Shaft 的前后关系主要靠排序层级数字决定，受影响很小 |
-| 玩家碰撞框改为横向胶囊，宽度约等于人物美术宽度（0.72） | 原先 0.44 宽的方框比美术窄，贴着竖墙走时美术伸进墙里，忽前忽后地穿模；方框在墙角和格子接缝处也容易卡住。胶囊两端是圆的，能顺着墙角滑过去 |
+| 血量不拆分，以后直接复用通用的 `CharacterHealth`；Shaft 的平台移动改名为 `PlatformerMovement` | 两个玩法的差异体现在"挂了哪些组件"上，组件本身不分玩法；移动组件按移动方式命名，和 `TopDownMovement` 对称 |
+| 输入组件各玩法通用（`PlayerInputController`），删掉了 `TopDownInputController` | 输入只是"按键 → 移动意图"，和玩法无关；两个玩法各写一份是重复实现 |
+| 英雄 prefab 只有外观，每个玩法有自己的玩家 prefab（MazePlayer / ShaftPlayer）嵌套英雄 | 物理、碰撞框、移动属于玩法，不属于角色长相；换英雄只换嵌套子物体 |
+| 玩家碰撞框改为横向胶囊，宽度约等于人物美术宽度（0.72） | 方框在墙角和格子接缝处容易卡住；胶囊两端是圆的，能顺着墙角滑过去 |
 | 相机拆成 CameraRig（跟随）+ Main Camera（子节点） | 跟随和以后的震屏各改各的位置，不冲突 |
 | 冲刺力竭后不要求松开按键 | 力竭期间本来就冲不了，恢复到门槛后继续按着即可冲刺，规则更简单 |
+| 新增物理层 `Wall`，Walls 放在这一层 | 视线射线只检测挡视线的物体，不会打到玩家自己的碰撞框；以后的鬼怪视线判断也可以复用 |
+| （历史）2D 视野方案：Y 排序 + 墙图高出格子 + 2D 灯光阴影 + 逐格视线 + 迷雾 | M1–M2 期间先用 2D 做：Renderer2D 按 Y 排序、Rule Tile 墙、Shadow Caster 2D、逐格判断墙是否可见、地图记忆迷雾。反复调整后，遮挡、光照、视线、记忆各用一套近似，精度和节奏不一致，画面块感重、颜色杂乱，问题是结构性的 |
+| 改为"3D 场景 + 2D 美术"（原型 Scene_02_3D 验证通过后迁移，M2.5） | 3D 里遮挡和视野都由引擎按真实空间计算，2D 版的排序补丁、墙图多出一截、逐格视线都不再需要；美术仍是 2D 贴图和 Spine |
+| 地面仍是 XY 平面、高度朝 -Z，物理保持 2D | 移动、输入、Tilemap 碰撞、MazePlayer 全部沿用；3D 只负责画面和光照 |
+| 相机不旋转、用斜切投影（ObliqueCamera） | 旋转相机会把地面压扁、墙变矮；斜切投影保持地面原比例，立着的面按比例朝上显示，就是星露谷式的画法 |
+| 原型渲染器用 Forward 而不是 Forward+ | Forward+ 的光源分块剔除假定标准投影，斜切投影下点光源被剔除，画面全黑 |
+| 高度统一拉伸约 3.3 倍，相机 heightScale 0.3 | 点光源衰减太陡（近处过曝、远处太黑）；拉高光源能让光照均匀，同比例拉伸不改变遮挡，相机再压回原画面高度 |
+| 色调映射用 Neutral（试过 ACES） | ACES 对比更强、暗部更沉，画面显得太黑；Neutral 保留配色和暗部 |
+| 视线外不全黑：去过的地方显示冷色轮廓，没去过的全黑（Decal 探索记忆） | 全黑让玩家失去空间感；只靠环境光又会提前看到没去过的路线。探索记忆按像素投影，边缘柔和 |
+| 相机 Size 6（画面高 12 格） | 原来 5.4 时内容显得大；但主因是迷宫太密，继续拉远会让人物和鬼怪看不清，只微调，主要靠 M3 重新设计关卡 |
+| 删除 2D 视野方案：`LineOfSightFog`、`Maze_Renderer2D`、Rule Tile 墙、占位贴图、地面 Tilemap；去掉 `com.unity.2d.tilemap.extras` 包 | 已被 3D 灯光 + 探索记忆取代，只保留一套 |
+| 流程照 Shaft 的写法另写一份（`MazeGame` / `MazeFlowPanels`），不抽公共基类 | 两边结构相似，但结束条件（死亡 / 逃出）、成绩（层数 / 用时，越高越好 / 越低越好）和界面内容都不同，抽象出来反而要处处分支 |
+| 出口引导光不投影子 | 投影子的点光源每帧要多画 6 张阴影贴图；出口光只照近处，没去过的地方被探索记忆涂黑，不投影子也不会隔墙暴露位置 |
+| 定通道规格：东西向 ≥ 3 格，南北窄道 2 格，接口宽度 ≥ 通道宽度（第一版迷宫里有 1 格宽的接口和 2 格宽的东西向窄道，看得到开口却过不去或几乎看不见，已全部改正） | 斜视相机下墙会往上挡住约 1.2 格，东西向通道必须更宽；接口过窄时胶囊碰撞框很难对准 |
+| 进行中按 R 不重开，只在暂停和逃出成功时生效 | 游戏中容易误触，一按就丢掉整局进度 |
+| 墙只铺在通道和房间外围一圈 | 实心墙内部永远看不到也走不进；只铺一圈，墙块从约 900 降到 366，渲染和阴影开销都小一半以上 |
+| `ObliqueCamera` 改在每次渲染前设置投影 | 原来在 LateUpdate 设置，接入 Cinemachine 后执行顺序不确定，可能被它覆盖；改为渲染前设置，谁改相机位置都不受影响 |
+| 全局排序轴（Graphics → Transparency Sort Axis）恢复默认 | 3D 遮挡靠深度，不再依赖按 Y 排序；恢复后 Shaft 回到原始设置 |
 
 ---
 
@@ -194,14 +326,21 @@ Maze (Grid, Cell Size 1×1，原点在左下角)
 
 | 事项 | 选项 | 什么时候定 |
 |---|---|---|
-| Spine 主角在 2D 灯光下的表现 | (a) 保持现状不受光：主角永远清晰，自身光源只照亮环境（推荐先这样）；(b) 引入 Spine 官方 URP shader 包，让主角也受光 | M2 |
 | 逃出条件 | 火把路线（仿 10 Blaze Escape）或机关解谜 | M3 之后 |
 | 躲藏机制 | — | M5 设计时 |
+| 地面能否刷花纹变化 | 现在是一整块面片；正式美术时决定是否改回用 Tile 刷地面 | M6 |
+| 人物在暗处是否要有明暗 | 现在 Spine 不受光、始终清晰；需要的话引入 Spine 的 URP 受光材质 | M6 |
 
 ---
 
 ## 8. 注意事项与待办
 
-- **改迷宫**：用 Tile Palette 打开 `Maze_Palette`。Active Tilemap 选 Walls 刷 / 擦 Wall；选 Ground 刷 Floor。新开出来的通道记得在 Ground 层补上地面。
-- **镜头大小**：Main Camera 的 Orthographic Size 是 5.4（画面高 10.8 格），视野和恐怖感在 M2 再调。
-- **Scene_02 迷宫是脚本一次性生成后写进场景的**，生成脚本没有保留；以后就以场景里的 Tilemap 为准。
+- **改迷宫**：Tile Palette 选 `Maze_Palette`，Active Tilemap 选 **Walls**，刷 / 擦 Wall。墙块在编辑模式下也会生成；地面面片和探索记忆的范围要覆盖整张地图（地面面片按地图大小摆，探索记忆自动取 Walls 的范围）。
+- **Scene 视图**：看光照效果时打开 Scene 工具栏的光照开关；Scene 视图不走斜切投影，画面和 Game 视图不同，以 Game 视图为准。
+- **镜头边界**：还没接。`com.unity.cinemachine` 3.1.5 已加入 manifest，Unity 导入后再接线（Cinemachine Camera + Position Composer + Confiner 2D，边界框按地图范围摆），届时删掉 `CameraFollow`。
+- **改地图大小时**：Floor 面片的位置和大小要跟着改成新的地图范围；探索记忆自动取 Walls 的范围。
+- **性能待办（先用 Profiler 实测再决定）**：
+  - 墙：每格 2 个渲染器、共约 800 个，眼睛光源的阴影每帧要把它们画 6 遍。可用运行时合并网格或静态批处理。
+  - 探索记忆：移动时最多约 2000 条射线，可按格预判或分帧。
+  - 探索记忆用的 Decal 需要多一遍深度法线预渲染；若正式美术要给地面 / 墙做自定义材质，可改为在材质里直接读记忆贴图。
+- **Scene_02 的迷宫布局最早是脚本一次性生成的**，生成脚本没有保留；以后就以场景里的 Tilemap 为准。

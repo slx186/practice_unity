@@ -256,8 +256,6 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 
 新增显示内容时按这张表决定排序，避免互相遮挡。
 
-排序层级（Order in Layer）相同、画面又重叠时，按 Y 决定前后：Y 越小越靠前。这是项目的 Graphics 设置（Transparency Sort Mode = Custom Axis (0, 1, 0)），为迷宫玩法设的，本玩法里只影响互相重叠的墙外装饰（同为 11）。
-
 ### 4.7 ShaftConfig
 
 `Assets/Configs/ShaftConfig.asset`
@@ -354,7 +352,7 @@ HUD 是独立 prefab，但它需要引用场景里的角色和 ShaftGame。prefa
 | 输入组件改为各玩法通用 | 输入只是"按键 → 移动意图"，和玩法无关；改为读 2D 方向和冲刺，交给 `ICharacterMotor`。本玩法的 `PlatformerMovement` 只用横向分量、忽略冲刺 |
 | 脚本改名：`CharacterMovement` → `PlatformerMovement`，`LandingHeal` → `ShaftLandingHeal`，`FloorLabel` / `GameFlowPanels` → `ShaftFloorLabel` / `ShaftFlowPanels` 并移到 `Scripts/Shaft/UI/`，`HUD.prefab` → `Prefabs/Shaft/ShaftHUD.prefab` | 加入迷宫玩法后，通用组件和玩法专属组件要一眼分清：移动组件按移动方式命名（与 `TopDownMovement` 对称）；名字像通用组件的专属脚本加 `Shaft` 前缀（不用下划线，Inspector 显示为"Shaft Landing Heal"）。改名保留了 GUID，场景和 prefab 引用不变 |
 | 墙外装饰独立成随机物件（DecorField），不画进墙图 | 墙图看得见的部分有限且固定循环，独立装饰才能彻底打破重复；外观用场景里的样板物体定义，范围用标记点定义，符合所见即所得 |
-| 项目 Graphics 的排序轴改为按 Y | 迷宫玩法需要 Scene 视图也按 Y 排序。本玩法的前后关系由排序层级决定，只有同为 11 的墙外装饰互相重叠时会改为下面的画在前面，看起来更自然 |
+| 项目 Graphics 的排序轴曾改为按 Y，后恢复默认 | 迷宫玩法 2D 版需要 Scene 视图按 Y 排序；迷宫改为 3D 方案后不再需要，恢复默认，本玩法回到原始设置 |
 | 暗角放在 HUD 里而不是场景里 | 屏幕空间 UI 自动适配任意宽高比；在 HUD 最底层，不压住血条和文字 |
 
 ---
