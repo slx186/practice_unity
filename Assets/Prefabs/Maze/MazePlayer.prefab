@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 2200000000000000005}
   - component: {fileID: 2200000000000000006}
   - component: {fileID: 2200000000000000007}
+  - component: {fileID: 2200000000000000009}
   m_Layer: 0
   m_Name: MazePlayer
   m_TagString: Untagged
@@ -267,6 +268,31 @@ MonoBehaviour:
       m_Action: Sprint
       m_Flags: 0
     m_Flags: 0
+  interact:
+    m_Name: Interact
+    m_Type: 1
+    m_ExpectedControlType:
+    m_Id: 2645c678-9b3c-41e2-91ac-dcf767bca481
+    m_Processors:
+    m_Interactions:
+    m_SingletonActionBindings:
+    - m_Name:
+      m_Id: 25c987ea-5522-4766-aa1d-0f58ea6da186
+      m_Path: <Keyboard>/e
+      m_Interactions:
+      m_Processors:
+      m_Groups:
+      m_Action: Interact
+      m_Flags: 0
+    - m_Name:
+      m_Id: 107782b1-4b85-4f8e-b6d1-6c31c692c662
+      m_Path: <Gamepad>/buttonSouth
+      m_Interactions:
+      m_Processors:
+      m_Groups:
+      m_Action: Interact
+      m_Flags: 0
+    m_Flags: 0
 --- !u!1 &2200000000000000031
 GameObject:
   m_ObjectHideFlags: 0
@@ -277,6 +303,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2200000000000000032}
   - component: {fileID: 2200000000000000033}
+  - component: {fileID: 2200000000000000034}
   m_Layer: 0
   m_Name: EyeLight
   m_TagString: Untagged
@@ -423,3 +450,44 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
   m_PrefabInstance: {fileID: 2200000000000000021}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2200000000000000009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d060f8589ecb48f0a51507bcab3a1c0b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!114 &2200000000000000034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200000000000000031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1

@@ -6,10 +6,12 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 迷宫玩法流程：等待开始 → 进行中（可暂停）→ 逃出成功。
 /// - 等待开始：角色不能操作，按开始键进入游戏；
-/// - 进行中：计时；按暂停键暂停 / 继续；重开键只在暂停和逃出成功时生效，进行中按了不算（避免误触）；
-/// - 逃出成功：玩家进入出口（MazeExit）后停止计时、冻结角色，记录最快用时；按重开键重载场景。
+/// - 进行中：计时、累计已点燃的火把，全部点燃后开门；可暂停 / 继续。
+/// - 逃出成功：玩家进入已打开的出口后停止计时、冻结角色，记录最快用时；暂停和成功时可重开。
 /// 界面只读取这里的状态和数据来显示，不参与流程判断。
 /// </summary>
+// 先处理暂停再更新点火进度，避免按下暂停的同一帧恰好点燃火把。
+[DefaultExecutionOrder(-2)]
 public class MazeGame : MonoBehaviour
 {
     public enum State { Ready, Playing, Paused, Won }
@@ -19,6 +21,7 @@ public class MazeGame : MonoBehaviour
     [Tooltip("玩家的输入组件：不在游戏中时关闭")]
     [SerializeField] private PlayerInputController player;
     [SerializeField] private MazeExit exit;
+    [SerializeField] private MazeTorch[] torches = Array.Empty<MazeTorch>();
     [Tooltip("开始游戏的按键，默认任意键")]
     [SerializeField] private InputAction start = new InputAction("Start", InputActionType.Button, "<Keyboard>/anyKey");
     [Tooltip("暂停 / 继续的按键")]
@@ -33,8 +36,12 @@ public class MazeGame : MonoBehaviour
     public float BestTime { get; private set; }
     /// <summary>本局是否打破了纪录。</summary>
     public bool IsNewRecord { get; private set; }
+    public int LitTorchCount { get; private set; }
+    public int TorchCount => torches.Length;
 
     public event Action StateChanged;
+    public event Action TorchesChanged;
+    public event Action ExitLocked;
 
     /// <summary>把秒数格式化为 分:秒.十分之一秒。</summary>
     public static string FormatTime(float seconds)
@@ -51,6 +58,9 @@ public class MazeGame : MonoBehaviour
     private void OnEnable()
     {
         exit.Reached += OnExitReached;
+        exit.LockedReached += OnLockedExitReached;
+        foreach (MazeTorch torch in torches)
+            torch.Lit += OnTorchLit;
         start.Enable();
         pause.Enable();
         restart.Enable();
@@ -59,6 +69,9 @@ public class MazeGame : MonoBehaviour
     private void OnDisable()
     {
         exit.Reached -= OnExitReached;
+        exit.LockedReached -= OnLockedExitReached;
+        foreach (MazeTorch torch in torches)
+            torch.Lit -= OnTorchLit;
         start.Disable();
         pause.Disable();
         restart.Disable();
@@ -67,6 +80,7 @@ public class MazeGame : MonoBehaviour
     private void Start()
     {
         player.enabled = false;
+        RefreshTorches();
     }
 
     private void OnDestroy()
@@ -128,6 +142,33 @@ public class MazeGame : MonoBehaviour
     {
         Current = state;
         StateChanged?.Invoke();
+    }
+
+    private void OnTorchLit(MazeTorch torch)
+    {
+        RefreshTorches();
+    }
+
+    private void RefreshTorches()
+    {
+        int count = 0;
+        foreach (MazeTorch torch in torches)
+        {
+            if (torch.IsLit) count++;
+        }
+
+        if (count == TorchCount)
+            exit.Open();
+        if (count == LitTorchCount) return;
+
+        LitTorchCount = count;
+        TorchesChanged?.Invoke();
+    }
+
+    private void OnLockedExitReached()
+    {
+        if (Current == State.Playing)
+            ExitLocked?.Invoke();
     }
 
     private void OnExitReached()

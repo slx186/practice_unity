@@ -8,8 +8,8 @@ using UnityEngine.Tilemaps;
 /// 记录：一张覆盖地图的贴图，每格 PixelsPerCell × PixelsPerCell 个像素，alpha 1 = 没去过、0 = 去过。
 ///   视点（玩家的眼睛光源）到地面上某个像素之间没有被挡视线的碰撞体挡住、且在光源范围内，这个像素就算去过；
 ///   同时把它周围一格内属于墙的像素也揭开，所以走过的走廊两侧的墙顶会留在记忆里。只检查还没去过的像素。
-/// 显示：用 URP 的 Decal Projector 从正上方把贴图投到地面和墙上（按世界坐标，所以按像素、边缘柔和）；
-///   墙的正面落在它前方那一格地面的位置上，走廊去过了，这面墙也跟着显示。人物用不受光材质，不受贴花影响。
+/// 显示：用 URP 的 Decal Projector 按世界坐标投影。墙的正面随它前方的走廊一起显示；
+///   URP Unlit 道具接收 DBuffer 贴花，没去过时会被涂黑。主角的 Spine 着色器不接收贴花。
 ///
 /// 地图范围取自墙的 Tilemap；视点位置和范围取自拖进来的光源，都不另存一份。
 /// 投影框的位置和大小在运行时按地图范围摆好（场景里只需放一个挂 Decal Projector 的物体）。
@@ -43,6 +43,18 @@ public class ExplorationMap : MonoBehaviour
     private bool dirty;
     private Vector2 lastEye;
     private bool computed;
+
+    /// <summary>点在眼睛光范围内，且视线没有被墙挡住时返回 true。</summary>
+    public bool IsInSight(Vector2 point)
+    {
+        return IsInSight(point, eye.transform.position, eye.range);
+    }
+
+    private bool IsInSight(Vector2 point, Vector2 eyePos, float range)
+    {
+        return (point - eyePos).sqrMagnitude <= range * range
+            && !Physics2D.Linecast(eyePos, point, occluders);
+    }
 
     private void Awake()
     {
@@ -122,8 +134,7 @@ public class ExplorationMap : MonoBehaviour
             if (explored[i] || isWall[i]) continue;
 
             Vector2 point = origin + new Vector2((x + 0.5f) * pixelSize.x, (y + 0.5f) * pixelSize.y);
-            if ((point - eyePos).sqrMagnitude > range * range) continue;
-            if (Physics2D.Linecast(eyePos, point, occluders)) continue;
+            if (!IsInSight(point, eyePos, range)) continue;
 
             MarkExplored(x, y);
             // 一格内的墙像素一起揭开：走廊两侧的墙顶留在记忆里

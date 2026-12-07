@@ -11,6 +11,13 @@ public class PlayerInputController : MonoBehaviour
     [SerializeField] private InputAction move = CreateDefaultMove();
     [Tooltip("冲刺（按住）")]
     [SerializeField] private InputAction sprint = CreateDefaultSprint();
+    [Tooltip("交互（按住）")]
+    [SerializeField] private InputAction interact = CreateDefaultInteract();
+
+    public bool InteractHeld => isActiveAndEnabled && interact.IsPressed();
+
+    /// <summary>由需要原地读条的玩法组件设置，谁设置谁负责清掉。</summary>
+    public bool MoveLocked { get; set; }
 
     private ICharacterMotor motor;
 
@@ -39,6 +46,14 @@ public class PlayerInputController : MonoBehaviour
         return action;
     }
 
+    private static InputAction CreateDefaultInteract()
+    {
+        var action = new InputAction("Interact", InputActionType.Button);
+        action.AddBinding("<Keyboard>/e");
+        action.AddBinding("<Gamepad>/buttonSouth");
+        return action;
+    }
+
     private void Awake()
     {
         motor = GetComponent<ICharacterMotor>();
@@ -50,19 +65,23 @@ public class PlayerInputController : MonoBehaviour
     {
         move.Enable();
         sprint.Enable();
+        // 恢复输入时忽略已经按住的键，暂停前的交互必须重新按下。
+        interact.wantsInitialStateCheck = false;
+        interact.Enable();
     }
 
     private void Update()
     {
         if (motor == null) return;
-        motor.SetMoveInput(move.ReadValue<Vector2>());
-        motor.SetSprint(sprint.IsPressed());
+        motor.SetMoveInput(MoveLocked ? Vector2.zero : move.ReadValue<Vector2>());
+        motor.SetSprint(!MoveLocked && sprint.IsPressed());
     }
 
     private void OnDisable()
     {
         move.Disable();
         sprint.Disable();
+        interact.Disable();
         if (motor == null) return;
         motor.SetMoveInput(Vector2.zero);
         motor.SetSprint(false);
