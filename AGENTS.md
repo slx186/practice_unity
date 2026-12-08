@@ -45,7 +45,7 @@ Unity 6 练习工程，包含两个小游戏，每个游戏的文档放在各自
 
 | 类别 | 放在哪 | 命名 |
 |---|---|---|
-| 通用脚本（多个玩法可用） | `Scripts/Characters`、`Input`、`Effects`、`UI` | 不带玩法前缀；同类的不同实现按做法区分（如 `PlatformerMovement` / `TopDownMovement`） |
+| 通用脚本（多个玩法可用） | `Scripts/Characters`、`Input`、`Effects`、`UI`、`AI`（寻路等 NPC 通用能力） | 不带玩法前缀；同类的不同实现按做法区分（如 `PlatformerMovement` / `TopDownMovement`） |
 | 玩法专属脚本 | `Scripts/<玩法>/`（含其 `UI/`） | 名字看起来像通用组件的，类名以玩法名开头（如 `ShaftLandingHeal`）；不用下划线 |
 | 角色 | 英雄 prefab（`Prefabs/Characters/Heroes/`）只放外观；每个玩法有自己的玩家 prefab（如 `ShaftPlayer`、`MazePlayer`），挂物理、移动、输入和玩法组件，英雄作为嵌套子物体 | — |
 | 玩法专属 prefab | `Prefabs/<玩法>/` | 同脚本规则 |

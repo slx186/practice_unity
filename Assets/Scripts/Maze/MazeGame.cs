@@ -4,17 +4,17 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 迷宫玩法流程：等待开始 → 进行中（可暂停）→ 逃出成功。
+/// 迷宫玩法流程：等待开始 → 进行中（可暂停）→ 逃出成功或被抓失败。
 /// - 等待开始：角色不能操作，按开始键进入游戏；
-/// - 进行中：计时、累计已点燃的火把，全部点燃后开门；可暂停 / 继续。
-/// - 逃出成功：玩家进入已打开的出口后停止计时、冻结角色，记录最快用时；暂停和成功时可重开。
+/// - 进行中：首个火把点燃时生成鬼，全部点燃后开门。
+/// - 结局：停止计时和双方移动，逃出时比较最快用时。暂停和结局时可重开。
 /// 界面只读取这里的状态和数据来显示，不参与流程判断。
 /// </summary>
 // 先处理暂停再更新点火进度，避免按下暂停的同一帧恰好点燃火把。
 [DefaultExecutionOrder(-2)]
 public class MazeGame : MonoBehaviour
 {
-    public enum State { Ready, Playing, Paused, Won }
+    public enum State { Ready, Playing, Paused, Won, Lost }
 
     private const string BestTimeKey = "Maze.BestTime";
 
@@ -22,6 +22,8 @@ public class MazeGame : MonoBehaviour
     [SerializeField] private PlayerInputController player;
     [SerializeField] private MazeExit exit;
     [SerializeField] private MazeTorch[] torches = Array.Empty<MazeTorch>();
+    [SerializeField] private MazeGhostBrain ghost;
+    [SerializeField] private Transform[] ghostSpawns = Array.Empty<Transform>();
     [Tooltip("开始游戏的按键，默认任意键")]
     [SerializeField] private InputAction start = new InputAction("Start", InputActionType.Button, "<Keyboard>/anyKey");
     [Tooltip("暂停 / 继续的按键")]
@@ -41,6 +43,7 @@ public class MazeGame : MonoBehaviour
 
     public event Action StateChanged;
     public event Action TorchesChanged;
+    public event Action<MazeTorch> TorchLit;
     public event Action ExitLocked;
 
     /// <summary>把秒数格式化为 分:秒.十分之一秒。</summary>
@@ -61,6 +64,7 @@ public class MazeGame : MonoBehaviour
         exit.LockedReached += OnLockedExitReached;
         foreach (MazeTorch torch in torches)
             torch.Lit += OnTorchLit;
+        if (ghost != null) ghost.Caught += OnGhostCaught;
         start.Enable();
         pause.Enable();
         restart.Enable();
@@ -72,6 +76,7 @@ public class MazeGame : MonoBehaviour
         exit.LockedReached -= OnLockedExitReached;
         foreach (MazeTorch torch in torches)
             torch.Lit -= OnTorchLit;
+        if (ghost != null) ghost.Caught -= OnGhostCaught;
         start.Disable();
         pause.Disable();
         restart.Disable();
@@ -105,6 +110,7 @@ public class MazeGame : MonoBehaviour
                 else if (pause.WasPressedThisFrame()) Resume();
                 break;
             case State.Won:
+            case State.Lost:
                 if (restart.WasPressedThisFrame()) Restart();
                 break;
         }
@@ -146,7 +152,19 @@ public class MazeGame : MonoBehaviour
 
     private void OnTorchLit(MazeTorch torch)
     {
+        bool firstTorch = LitTorchCount == 0;
         RefreshTorches();
+        if (firstTorch && LitTorchCount == 1 && Current == State.Playing)
+            SpawnGhost();
+        TorchLit?.Invoke(torch);
+    }
+
+    private void SpawnGhost()
+    {
+        if (ghost == null || ghostSpawns.Length == 0) return;
+
+        ghost.gameObject.SetActive(true);
+        ghost.Spawn(ghostSpawns);
     }
 
     private void RefreshTorches()
@@ -175,6 +193,7 @@ public class MazeGame : MonoBehaviour
     {
         if (Current != State.Playing) return;
         player.enabled = false;
+        if (ghost != null) ghost.enabled = false;
 
         if (BestTime <= 0f || ElapsedTime < BestTime)
         {
@@ -184,5 +203,15 @@ public class MazeGame : MonoBehaviour
             PlayerPrefs.Save();
         }
         SetState(State.Won);
+    }
+
+    private void OnGhostCaught()
+    {
+        if (Current != State.Playing) return;
+
+        player.enabled = false;
+        if (player.TryGetComponent(out TopDownMovement motor)) motor.enabled = false;
+        ghost.enabled = false;
+        SetState(State.Lost);
     }
 }

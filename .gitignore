@@ -41,3 +41,6 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 sysinfo.txt
+
+# Obsidian（文档库的本地配置）
+.obsidian/

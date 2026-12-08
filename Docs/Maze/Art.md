@@ -12,6 +12,7 @@
 | 主角 | 沿用 Shaft 的 Spine 角色 Pirate（`Assets/Art/Characters/Heroes/Pirate`），只有侧面动画 |
 | 迷宫 | 白模：墙是 3D 方块（`Prefabs/Maze/Wall.prefab`），墙顶纯色材质 `M_WallTop`，南面贴砖墙图 `Textures/T_WallFront.png`（128 × 154）；地面是一整块面片，平铺 `Textures/T_Floor.png`（128 × 128）。调色盘预览图 `Tiles/Wall_Preview.png` |
 | 火把 | 火盆用手绘风格的 `T_TorchBrazier.png` 立牌，由视线和探索记忆决定显示颜色。点燃后火盆保持原色，并显示随暖光轻微跳动的 `T_TorchFlame.png` |
+| 鬼怪 | 白模为半透明的竖椭圆立牌，材质 `M_GhostPlaceholder`，由 `SightTint` 淡入淡出 |
 | 出口 | 白模：锁定时为暗红色门（`M_ExitDoorLocked`）和红光，开启时为冷青色门（`M_ExitDoor`）和冷青色引导光 |
 | 界面 | MazeHUD 沿用 Shaft 的面板和按钮贴图。火把头顶的徽章使用程序绘制的圆底和圆环，锁门提示加自适应底板 |
 | 概念图 | 未做，等基础玩法跑通后再生成 |
@@ -55,7 +56,8 @@
 | 火把徽章 | `Assets/Art/Maze/UI/T_UICircle.png`、`Assets/Art/Maze/UI/T_UIRing.png` |
 | 出口 | 门或出口标志，需要暗红锁定和冷青开启两种状态 |
 | 装饰 | 碎石、骨头、蛛网、墙上的污迹（打破重复感） |
-| 后续 | 鬼怪、伤害机关（玩法确定后补充） |
+| 鬼怪 | 白模用 `T_UICircle.png` 拉成竖椭圆；玩法确定后生成正式素材 |
+| 后续 | 伤害机关（玩法确定后补充） |
 
 ### 4.1 素材提示词
 
@@ -98,3 +100,4 @@ Create one square 1024×1024 transparent PNG, game sprite, standalone subject ce
 | 2026-12-05 | 迁移完成：删除 2D 版的墙图（1 × 2 长图）、Rule Tile 与占位贴图；尺寸规格改为 3D 方案（墙正面、墙顶分开） |
 | 2026-12-07 | M4：加入深灰火盆、橙色火焰和投影暖光，出口白模增加暗红锁定状态 |
 | 2026-12-07 | M4 打磨：接入火盆和火焰贴图、轻微火光跳动、环形交互徽章及锁门提示底板 |
+| 2026-12-08 | M5a 加入视线内淡入淡出的半透明鬼怪白模 |

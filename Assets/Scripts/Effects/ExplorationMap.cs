@@ -52,8 +52,7 @@ public class ExplorationMap : MonoBehaviour
 
     private bool IsInSight(Vector2 point, Vector2 eyePos, float range)
     {
-        return (point - eyePos).sqrMagnitude <= range * range
-            && !Physics2D.Linecast(eyePos, point, occluders);
+        return LineOfSight.Check(eyePos, point, range, occluders);
     }
 
     private void Awake()

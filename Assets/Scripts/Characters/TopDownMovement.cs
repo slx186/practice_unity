@@ -23,6 +23,7 @@ public class TopDownMovement : MonoBehaviour, ICharacterMotor
 
     /// <summary>本物理帧是否真的在冲刺（按着冲刺、在移动且体力允许）。</summary>
     public bool IsSprinting { get; private set; }
+    public float SpeedScale { get; set; } = 1f;
 
     /// <summary>设置移动方向，长度超过 1 时会被截断（斜向不会更快）。</summary>
     public void SetMoveInput(Vector2 input)
@@ -56,6 +57,6 @@ public class TopDownMovement : MonoBehaviour, ICharacterMotor
     {
         IsSprinting = sprintHeld && IsMoving
                       && (stamina == null || stamina.TryDrain(Time.fixedDeltaTime));
-        body.linearVelocity = moveInput * (moveSpeed * (IsSprinting ? sprintMultiplier : 1f));
+        body.linearVelocity = moveInput * (moveSpeed * (IsSprinting ? sprintMultiplier : 1f) * SpeedScale);
     }
 }
