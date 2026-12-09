@@ -1,7 +1,7 @@
 # 迷宫逃脱 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_02.unity`　引擎：Unity 6000.3（URP、3D 物理、Tilemap、Input System）　平台：PC，基准分辨率 1920 × 1080
-> 状态：**M5.5 完成**（Y 朝上与 3D 物理迁移）；M5b 伤害机关与生命值待做。
+> 状态：**M5a.3 完成**（鬼的压力表现修正）；M5b 伤害机关与生命值待做。
 
 ---
 
@@ -27,8 +27,10 @@
 | M4 | 重建迷宫（格子式）+ 逃出条件：点燃 5 个火把后出口打开 | 完成 |
 | M5a | 鬼怪追逐与被抓失败 | 完成 |
 | M5.5 | 迁移到 Y 朝上 + 3D 物理（行为不变） | 完成 |
+| M5a.2 | 鬼的声音与压力演出（第一轮） | 完成，后续由 M5a.3 修正 |
+| M5a.3 | 鬼的压力表现修正 | 完成 |
 | M5b | 伤害机关与生命值 | 待做 |
-| M6 | 氛围（音效、暗角、心跳）、正式美术、性能优化（§8） | 待设计 |
+| M6 | 正式音效、场景美术、性能优化（§8） | 待设计 |
 
 ---
 
@@ -73,13 +75,13 @@
 
 ### 2.4 流程与胜负
 
-等待开始（`Ready`）→ 进行中（`Playing`，可进入 `Paused`）→ 逃出成功（`Won`）或被抓失败（`Lost`）。结局停止移动和计时，可按 R 或点击按钮重开。
+等待开始（`Ready`）→ 进行中（`Playing`，可进入 `Paused`）→ 逃出成功（`Won`），或被抓（`Caught`）→ 0.5 秒演出 → 失败（`Lost`）。被抓时立即停止双方移动和计时。演出期间按键无效，失败面板出现后可按 R 或点击按钮重开。
 
 
 | 结果 | 条件 | 状态 |
 |---|---|---|
 | 胜利（逃出成功） | 点燃全部 5 个火把后进入出口触发区。显示用时和最快纪录（存本机，键 `Maze.BestTime`），打破纪录时显示"新纪录" | 已实现 |
-| 失败 · 被抓 | 鬼的抓人触发器碰到玩家即失败，显示坚持用时 | 已实现 |
+| 失败 · 被抓 | 鬼的抓人触发器碰到玩家时播放演出，结束后显示失败面板和坚持用时 | 已实现 |
 | 失败 · 血量耗尽 | 碰到伤害机关会掉血，血量为 0 时死亡 | M5b |
 
 ### 2.5 火把
@@ -124,7 +126,7 @@
 |---|---|
 | 出场 | **第一个火把点燃时**，鬼在离玩家路径距离最远的可达出生点出现。若四个点都不可达，使用第一个。开局到第一个火把之前是安全的教学阶段 |
 | 数量 | 1 只 |
-| 抓到 | 鬼碰到玩家 = 立即死亡 → 失败面板，可重开 |
+| 抓到 | 鬼的 CatchZone 碰到玩家 → 0.5 秒被抓演出 → 失败面板，可重开 |
 | 安全区 | 没有。点燃的火把只是地标，鬼照样进去抓人 |
 | 玩家看鬼 | 只在玩家视线内显示（同火盆，用 `ExplorationMap.IsInSight`），0.2 秒淡入淡出；离开视线就消失，不留记忆 |
 | 速度 | 追击和追踪的基础速度为 5，由 `TopDownMovement.moveSpeed` 设置；游荡和搜索乘 `roamSpeedScale`（0.5），基础速度为 2.5。点齐 5 个火把后追击速度为 6.25，略快于玩家步速 6，低于冲刺速度 10.2 |
@@ -159,6 +161,23 @@
 | 搜索 | 满 10 秒 | 游荡并开始 15 秒喘息期 |
 
 喘息期从搜索结束时开始。鬼出场时正常游荡；喘息期内看见玩家会立即追击并结束喘息期。
+
+#### 存在感与压力
+
+先听到抽泣，再从心跳和画面变化感到鬼逼近，进入视线后才看见它。声音穿墙，压力按水平直线距离计算。
+
+| 表现 | 规则与默认值 |
+|---|---|
+| 环境底噪 | 场景载入即循环播放 2D 古墓环境声 |
+| 出场 | 首把火把点燃、鬼就位后播放一声远处的长鸣 |
+| 抽泣 | 3D 循环，线性衰减，距离 2～12 格。游荡与搜索的音量 / 音调为 0.5 / 1，追击与追踪为 1 / 1.2，过渡 0.5 秒。被发现时靠抽泣加速、心跳和画面提示 |
+| 威胁度 | 鬼未激活时目标为 0。接近度 = 1 − Clamp01(水平距离 ÷ 10)。游荡或搜索时目标 = 0.5 × 接近度，追击或追踪时从 0.6 到 1 按接近度插值。威胁度从 0 升至 1 用 0.5 秒，从 1 降至 0 用 2.5 秒 |
+| 心跳 | 威胁度达到 0.15 后，音量从 0 到 1、音调从 0.8 到 1.5。单周期 0.97 秒，原速约每分钟 62 拍 |
+| 褪色变冷 | 饱和度随威胁度从 0 降到 −70，颜色滤镜从白过渡到冷色 (0.8, 0.88, 1)。基础暗角固定为 0.2 |
+| 心跳脉冲 | 跟随两下心跳的播放位置，正交尺寸瞬时最多缩小 3%，再按 0.12 秒的指数衰减恢复 |
+| 光偶尔一暗 | 威胁度高于 0.7 时，只有 Perlin 噪声高于 0.6 才降低眼睛光亮度，最大降幅 60%，光照范围固定 |
+| 被抓 | 低沉闷响，幅度 0.5、持续 0.5 秒的震屏。心跳停止，相机尺寸和眼睛光恢复基础值。画面立即闪红，曝光从 +1.2 在 0.5 秒内降到 −1，失败面板在最终画面上显示 |
+| 暂停 / 胜利 | 暂停时声音和画面压力保持暂停。胜利后抽泣在 1 秒内淡出，随威胁度回落恢复色彩、镜头尺寸和眼睛光 |
 
 ---
 
@@ -199,14 +218,17 @@
 | `CharacterStamina` | Characters | 体力：消耗、延迟恢复、力竭门槛 |
 | `SpineCharacterView` | Characters | Spine 表现层，读 `ICharacterMotor` 驱动 run 动画和左右朝向（两个玩法共用） |
 | `PlayerInputController` | Input | 各玩法通用：读取 Move、Sprint 和 Interact。移动和冲刺交给 `ICharacterMotor`；`MoveLocked` 时向移动组件发送零输入并关闭冲刺 |
-| `CameraFollow` | Effects | 挂在 CameraRig 上平滑跟随目标的水平位置（只动 XZ）。相机是它的子节点，以后加震屏只动子节点 |
+| `CameraFollow` | Effects | 挂在 CameraRig 上平滑跟随目标的水平位置（只动 XZ）。震屏只动子节点 Main Camera |
+| `CameraShake` | Effects | 通用震屏，可绑定受伤事件，也可由脚本调用 `Shake()`。偏移在相机自身的画面平面内 |
 | `ExplorationMap` | Effects | 记录去过的地方，用 Decal 涂黑未探索区域，并提供 `IsInSight` 视线判定（§5.4） |
 | `SightTint` | Effects | 按本物体的位置判定视线，以 `MaterialPropertyBlock` 在原色和记忆色间渐变；支持锁定原色 |
 | `LightFlicker` | Effects | 用 Perlin 噪声轻微改变灯光强度与可选物体的本地 Y 缩放，每个实例使用不同起点 |
 | `StaminaBar` | UI | 按体力比例横向缩放填充条，力竭换色 |
 | `MazeGame` | Maze | 广播点火事件；首把点燃时激活鬼，点齐后开门；管理胜负、计时、纪录和重开 |
 | `MazeGhostSenses` | Maze | 提供玩家视线、追踪计时、真实位置和最近听到的声音 |
-| `MazeGhostBrain` | Maze | 鬼的状态机、路线跟随和抓人事件 |
+| `MazeGhostBrain` | Maze | 鬼的状态机、路线跟随，以及出场、状态变化和抓人事件 |
+| `MazeGhostView` | Maze | 混合抽泣的音量和音调，控制 Body 的镜像、飘浮、摇摆、抽搐和影子缩放 |
+| `MazeDread` | Maze | 计算威胁度，控制心跳、相机正交尺寸、眼睛光和 Color Adjustments，触发出场长鸣和被抓反馈 |
 | `MazeExit` | Maze | 切换锁定和开启两组门与灯；进入 Trigger 时发出 `LockedReached` 或 `Reached` |
 | `MazeTorch` | Maze | 提供徽章锚点 `PromptAnchor`；点燃时将火盆设为持续原色，开启火焰与灯光并发出 `Lit` |
 | `MazeTorchLighter` | Maze | 跟踪交互范围内的火把，按住交互键时锁移动并累计进度 |
@@ -224,7 +246,7 @@
 | 渲染器 | `Assets/Settings/Maze_Renderer.asset`：`PC_Renderer` 的复制，渲染路径 **Forward**，开启 Decal 渲染功能（DBuffer，只影响 Albedo）。在 `PC_RPAsset` / `Mobile_RPAsset` 的 Renderer List 里排第 2 个（索引 1），只有 Scene_02 的相机使用。迁移前斜切投影会让 Forward+ 剔错点光源，迁移后已是标准投影，可以改用 Forward+（见 §8 待办） |
 | 每物体光源上限 | `PC_RPAsset` 和 `Mobile_RPAsset` 的 Forward 附加光源上限均为 8。地面是一整块面片，照到地面的点光源都计入同一渲染器的预算。现在最多 7 盏（眼睛光、出口灯、5 盏火把灯） |
 | 阴影图集 | `PC_RPAsset` 开启附加光源阴影和软阴影，图集 4096 × 4096，按 1024² 计有 16 份。眼睛光用 High（1024），占 6 份；每盏火把用 Medium（512），占 1.5 份。眼睛光与 6 盏火把同时投影占 15 份 |
-| 后期 | 场景里全局的 `PostProcessVolume` 使用 `Assets/Settings/Maze_VolumeProfile.asset`：只有 Tonemapping = Neutral（不改变配色、保留暗部），把近处的高光柔和压下来；相机开启后期处理 |
+| 后期 | 场景的全局 `PostProcessVolume` 使用 `Assets/Settings/Maze_VolumeProfile.asset`。Tonemapping 为 Neutral，静态 Vignette 强度 0.2、黑色、平滑度 0.4。Color Adjustments 覆盖曝光（0）、饱和度（0）与滤镜（白），主相机开启后期处理 |
 | 环境光 | Scene_02 的 Lighting → Environment：Flat，偏冷的暗蓝 (0.2, 0.23, 0.32)（按场景保存，不影响其他场景） |
 
 ### 4.4 迷宫：Tilemap 与资源
@@ -302,8 +324,8 @@ y=0  #####################################
 
 | 节点 | 内容 |
 |---|---|
-| CameraRig | 初始位置 (4.5, 0, 4.5)，单位旋转。`CameraFollow` 跟随 Player 的 XZ 坐标，平滑 0.15 秒 |
-| CameraRig/Main Camera | 倾斜正交 Size 5.747，本地位置 (0, 19.157, −5.747)，绕 X 轴转 73.301°。Renderer 索引 1（Maze_Renderer），开启后期处理 |
+| CameraRig | 初始位置 (4.5, 0, 4.5)，单位旋转。`CameraFollow` 跟随 Player 的 XZ 坐标，平滑 0.15 秒。场景的 `AudioListener` 位于此处 |
+| CameraRig/Main Camera | 倾斜正交 Size 5.747，本地位置 (0, 19.157, −5.747)，绕 X 轴转 73.301°。Renderer 索引 1（Maze_Renderer），开启后期处理。挂 `CameraShake`，由 `MazeDread` 调用 |
 | Floor | 地面面片，位置 (18.5, 0, 12.5)，绕 X 轴转 +90°，缩放 (37, 25, 1) |
 | Maze | Grid 使用 XZY，Walls 实例化墙块。`GridPathfinder` 从 Walls 读取格子 |
 | Player | `Prefabs/Maze/MazePlayer.prefab` 的实例，出生点 (2, 0, 2.5) |
@@ -312,6 +334,8 @@ y=0  #####################################
 | GhostSpawns | Spawn1 (35, 0, 2.5)、Spawn2 (2, 0, 22.5)、Spawn3 (35, 0, 10.5)、Spawn4 (26, 0, 22.5) |
 | Ghost | 默认未激活的 `MazeGhost` 实例，编辑位置 (35, 0, 2.5)，引用玩家移动组件、`MazeGame`、`GridPathfinder` 和 `ExplorationMap` |
 | MazeGame | 引用 Player、Exit、5 个火把、Ghost 和 4 个出生点 |
+| MazeDread | 挂 `MazeDread` 和两个 2D AudioSource（心跳与出场 / 被抓提示音），引用 Ghost、Player、EyeLight、PostProcessVolume、Main Camera 及其震屏组件 |
+| Ambience | 2D AudioSource，`Ambience.wav` 自动循环播放，音量 1 |
 | EventSystem | EventSystem + InputSystemUIInputModule，让 UI 按钮能被点击 |
 | PostProcessVolume | 全局 Volume（Maze_VolumeProfile） |
 | ExplorationFog | `ExplorationMap` + Decal Projector（§5.4），编辑位置 (24, 10, 16)，绕 X 轴转 +90° |
@@ -365,15 +389,28 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 
 | 节点 | 内容 |
 |---|---|
-| MazeGhost（根） | Ghost 层。Rigidbody 和 CapsuleCollider 同玩家（包含 `NoFriction3D`）；`TopDownMovement`（行走 5，冲刺倍率 1，鬼不使用冲刺）；`MazeGhostSenses`、`MazeGhostBrain` 和 `SightTint` |
-| Body | 竖立 Quad，位置 (0, 2, 0)，单位旋转，缩放 (1, 4, 1)，底边贴地。透明 URP Unlit 材质 `M_GhostPlaceholder`。视线内色为 (0.85, 0.92, 1, 0.85)，记忆色 alpha 为 0，渐变时间 0.2 秒 |
+| MazeGhost（根） | Ghost 层。Rigidbody 同玩家，使用 `NoFriction3D` 的 X 轴 CapsuleCollider 长 1.1、半径 0.15，中心 (0, 0.5, 0)，按鬼自己的立绘居中。`TopDownMovement`（行走 5，冲刺倍率 1）、`MazeGhostSenses`、`MazeGhostBrain`、`MazeGhostView`、`SightTint` |
+| Body | 竖立 Quad，基础位置 (0, 3.3, 0)，缩放 (1.13, 6.6, 1)。`M_Ghost` 使用透明双面的 `GhostSway` 着色器和 `T_Ghost.png`。视线内色为 (0.86, 0.9, 1, 0.92)，记忆色为 (1, 1, 1, 0)，渐变 0.2 秒。默认朝右，按 `FacingX` 镜像 |
+| Shadow | 平躺 Quad，绕 X 转 90°，位置 (0, 0.02, 0)，基础缩放 (0.9, 0.45, 1)。材质 `M_GhostShadow` 使用 `T_SoftShadow.png`，与 Body 一起由 `SightTint` 淡入淡出 |
+| Voice | 位于根节点原点，一个线性衰减的 3D AudioSource 循环播放 `GhostBreath.wav`，Doppler 为 0 |
 | CatchZone | Default 层，半径 0.45、中心 (0, 0.5, 0) 的 SphereCollider Trigger，触发事件交给根节点的 `MazeGhostBrain` |
 
 **物理层**：Wall 为第 6 层，Ghost 为第 7 层。3D 碰撞矩阵中 Ghost 仅与 Wall 碰撞，Default 层的 CatchZone 负责抓人。
 
 ### 4.6 数值放在哪
 
-没有 `MazeConfig`。行走速度、冲刺倍率、体力数值、眼睛光源在 `MazePlayer` prefab；点燃用时、交互范围和暖光在 `MazeTorch` prefab；鬼的速度、感知和决策数值在 `MazeGhost` prefab；出口提示时长与文字在 `MazeHUD` prefab；环境光在 Scene_02 的 Lighting 设置里；高光压缩在 `Maze_VolumeProfile`。等有了关卡级的纯数值（例如鬼的出现节奏）再建配置资产。
+| 数值 | 位置 |
+|---|---|
+| 玩家行走速度、冲刺倍率、体力和眼睛光源 | `MazePlayer` prefab |
+| 点燃用时、交互范围和暖光 | `MazeTorch` prefab |
+| 鬼的速度、感知和决策 | `MazeGhost` prefab |
+| 鬼的抽泣、浮动、摇摆和抽搐 | `MazeGhost` 的 `MazeGhostView` 与 Voice 音源 |
+| 波动幅度、波数、速度和裙摆渐隐 | `M_Ghost` 的 `GhostSway` 参数 |
+| 威胁度、心跳拍点、褪色、脉冲、光闪烁和被抓闪红 | Scene_02 的 `MazeDread` |
+| 被抓演出时长 | Scene_02 的 `MazeGame.caughtDuration` |
+| 被抓震屏幅度和时长 | Main Camera 的 `CameraShake` |
+| 出口提示时长与文字 | `MazeHUD` prefab |
+| 环境光、色调映射和基础暗角 | Scene_02 的 Lighting 设置、`Maze_VolumeProfile` |
 
 ---
 
@@ -407,10 +444,10 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 ### 5.5 流程（MazeGame）
 
 - 开局 `PlayerInputController` 关闭（角色不能动）；按开始键后打开并开始计时（只在进行中累计 `Time.deltaTime`）。
-- 暂停：`Time.timeScale = 0`，关闭输入；继续时恢复。重开键在暂停、逃出成功和被抓失败时响应。重开：恢复时间缩放后按 build index 重新加载当前场景（Scene_02 已加入 Build Settings）。
-- 进入已开启的出口时比较并保存最快用时，再调用 `EndRound(State.Won)`。被鬼抓到时调用 `EndRound(State.Lost)`，保留最快纪录。
-- 两种结局都由 `EndRound` 关闭玩家输入和鬼，再切到结局状态并停止计时。玩家输入在关闭时清零，刚体速度在下一物理步归零。
-- `MazeFlowPanels` 负责显示流程界面并转发按钮操作。
+- 暂停时令 `Time.timeScale = 0`、`AudioListener.pause = true` 并关闭输入，继续时恢复。重开键在 `Paused`、`Won`、`Lost` 响应。重开时恢复时间和声音后按 build index 重载 Scene_02，销毁 `MazeGame` 时也恢复时间和声音。
+- 进入已开启的出口时比较并保存最快用时，再调用 `EndRound(State.Won)`。被鬼抓到时以 `EndRound(State.Caught)` 开始 0.5 秒倒计时，到时切入 `Lost`。`MazeDread` 从只读属性 `CaughtDuration` 获取曝光过渡时长。
+- `EndRound` 关闭玩家输入和鬼的决策 / 移动组件，后续帧停止计时，感知只在 `Playing` 更新。玩家输入在关闭时清零，刚体速度在下一物理步归零。
+- `MazeFlowPanels` 到 `Lost` 才显示失败面板。`Caught` 期间火把计数、交互徽章和出口提示都隐藏。
 
 ### 5.6 火把与出口
 
@@ -427,6 +464,15 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 - `GridPathfinder` 直接读取 Tilemap，四方向 A* 生成格心路径。格心在 Y = 0。SphereCast 在鬼碰撞体中心的高度拉直，用胶囊 X、Z 半轴中较大的一个减去 0.1 格作为半径，减少起点贴墙导致的误判。BFS 提供出生点、游荡和搜索的路径距离。
 - 追击和追踪每 0.3 秒重算，距路点小于 0.15 格算到达；尝试移动时若连续 1 秒位移不足 0.1 格，则重算路线。选中鬼可在 Scene 视图查看路径和当前状态的颜色。
 
+### 5.8 声音与压力
+
+- `MazeGhostBrain.Spawned` 在鬼就位后触发长鸣。`StateChanged` 只在状态值改变时触发，`MazeGhostView` 据此混合抽泣音量和音调。抽泣是线性衰减的 3D 音源，环境底噪、心跳、出场长鸣和被抓闷响是 2D 音源。
+- `MazeDread` 单独控制相机正交尺寸、眼睛光亮度和 Color Adjustments。基础尺寸和亮度在 `Awake` 读取，Color Adjustments 通过 `volume.profile` 的实例修改。
+- 按 `heartbeat.time` 和成品双拍起点 0.042、0.318 秒计算至最近一拍的时间（含循环边界）。镜头脉冲乘以心跳音量，并按 `exp(−t / pulseDecay)` 恢复。音调改变时，镜头跟随同一播放位置。
+- `MazeDread` 在 `Playing` 更新威胁度，`Paused` 保持，`Won` 恢复基础色彩、光亮度与尺寸。进入 `Caught` 时停止心跳、恢复亮度和尺寸、闪红并开始降低曝光，`Lost` 保持末帧。
+- `MazeGhostView` 单独更新 Body 的本地变换。基础位上移 0.6，按 2.2 秒周期浮动 ±0.5，按 1.3 倍周期绕 Z 摇摆 ±3°。追击或追踪时隔 2～4 秒水平抖动 ±0.15、持续 0.08 秒，首帧隐藏 Body。动作使用游戏时间，随机源独立于 AI。
+- `GhostSway` 片元采样按高度作水平波动（幅度 0.02 UV、波数 3、速度 1.5），下缘 15% 渐隐。立牌沿底部摆动时，位置固定的影子按浮动缩小到 0.85 倍。Body 和 Shadow 共用 `SightTint` 的 `_BaseColor`。
+
 ---
 
 ## 6. 设计决策记录
@@ -435,6 +481,13 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 |---|---|
 | 迷宫预置，不随机生成 | 解谜和追逐需要精心设计的路线；也符合"所见即所得" |
 | 鬼在首个火把点燃时出现 | 开局留出安全的教学阶段 |
+| 鬼的声音穿墙，威胁度按水平直线距离计算 | 玩家能在看见它之前感觉到它在附近，提前获得反应时间 |
+| 压力反馈作用在画面亮处 | 迷宫边缘本身多为黑色，继续加深暗角很难察觉 |
+| 被抓改为 0.5 秒闷响、震屏与闪红 | 火把光会盖过熄灯，较长的静止画面像卡顿 |
+| 女鬼增加飘浮、波动和地面影子 | 固定立牌直接平移缺乏体积和空间位置感 |
+| 声音收敛为五段真实素材 | 用环境底噪、抽泣与心跳建立持续紧张，结合克制的出场和被抓提示 |
+| AudioListener 放在 CameraRig | 听点从相机的高处移到随玩家移动的地面位置，空间音效的距离和左右方向更符合实际位置 |
+| 女鬼可见高度约为主角站立高度的 1.1 倍 | 以 Pirate 的 Spine 包围盒核对，略高的轮廓能保留近似人形的压迫感 |
 | 追踪计时内鬼知道玩家真实位置 | 拐角只会暂时切断视线，玩家仍需拉开距离 |
 | 游荡目的地偏向玩家 | 全图随机在 72 节点迷宫里遭遇太少；按路径格距选点保持追逐节奏 |
 | 鬼用四态状态机，拆分感知、决策、移动和寻路 | 四种行为可直接调试；需要更复杂的决策时可替换 Brain |
@@ -499,6 +552,7 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 - **地面光源上限**：当前 Forward 路径每个渲染器最多 8 盏附加点光源（§4.3）。
 - **Forward+**：标准正交投影下可改用 Forward+，解除 Forward 的每物体 8 盏光上限。
 - **NavMesh**：鬼变多时评估用已安装的 `com.unity.ai.navigation` 提供更平滑的路线和互相避让。
+- **鬼的后续表现**：发缝中单眼红光、被抓推镜。
 
 - **改迷宫**：Tile Palette 选 `Maze_Palette`，Active Tilemap 选 **Walls**，刷 / 擦 Wall。墙块在编辑模式下也会生成；地面面片和探索记忆的范围要覆盖整张地图（地面面片按地图大小摆，探索记忆自动取 Walls 的范围）。
 - **Scene 视图**：看光照效果时打开 Scene 工具栏的光照开关，最终镜头构图在 Game 视图核对。

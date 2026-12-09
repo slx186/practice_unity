@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 迷宫玩法流程：等待开始 → 进行中（可暂停）→ 逃出成功或被抓失败。
+/// 迷宫玩法流程：等待开始 → 进行中（可暂停）→ 逃出成功或播放被抓演出后失败。
 /// - 等待开始：角色不能操作，按开始键进入游戏；
 /// - 进行中：首个火把点燃时生成鬼，全部点燃后开门。
 /// - 结局：停止计时和双方移动，逃出时比较最快用时。暂停和结局时可重开。
@@ -14,7 +14,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-2)]
 public class MazeGame : MonoBehaviour
 {
-    public enum State { Ready, Playing, Paused, Won, Lost }
+    public enum State { Ready, Playing, Paused, Won, Lost, Caught }
 
     private const string BestTimeKey = "Maze.BestTime";
 
@@ -24,6 +24,8 @@ public class MazeGame : MonoBehaviour
     [SerializeField] private MazeTorch[] torches = Array.Empty<MazeTorch>();
     [SerializeField] private MazeGhostBrain ghost;
     [SerializeField] private Transform[] ghostSpawns = Array.Empty<Transform>();
+    [Tooltip("被抓演出时长（秒），结束后进入失败")]
+    [SerializeField, Min(0f)] private float caughtDuration = 0.5f;
     [Tooltip("开始游戏的按键，默认任意键")]
     [SerializeField] private InputAction start = new InputAction("Start", InputActionType.Button, "<Keyboard>/anyKey");
     [Tooltip("暂停 / 继续的按键")]
@@ -31,7 +33,10 @@ public class MazeGame : MonoBehaviour
     [Tooltip("重开当前关卡的按键")]
     [SerializeField] private InputAction restart = new InputAction("Restart", InputActionType.Button, "<Keyboard>/r");
 
+    private float caughtRemaining;
+
     public State Current { get; private set; } = State.Ready;
+    public float CaughtDuration => caughtDuration;
     /// <summary>本局用时（秒），只在进行中累计。</summary>
     public float ElapsedTime { get; private set; }
     /// <summary>本机保存的最快用时（秒），0 = 还没有纪录。</summary>
@@ -91,6 +96,7 @@ public class MazeGame : MonoBehaviour
     private void OnDestroy()
     {
         Time.timeScale = 1f;
+        AudioListener.pause = false;
     }
 
     private void Update()
@@ -109,6 +115,10 @@ public class MazeGame : MonoBehaviour
                 if (restart.WasPressedThisFrame()) Restart();
                 else if (pause.WasPressedThisFrame()) Resume();
                 break;
+            case State.Caught:
+                caughtRemaining -= Time.deltaTime;
+                if (caughtRemaining <= 0f) SetState(State.Lost);
+                break;
             case State.Won:
             case State.Lost:
                 if (restart.WasPressedThisFrame()) Restart();
@@ -120,6 +130,7 @@ public class MazeGame : MonoBehaviour
     {
         if (Current != State.Playing) return;
         Time.timeScale = 0f;
+        AudioListener.pause = true;
         player.enabled = false;
         SetState(State.Paused);
     }
@@ -128,6 +139,7 @@ public class MazeGame : MonoBehaviour
     {
         if (Current != State.Paused) return;
         Time.timeScale = 1f;
+        AudioListener.pause = false;
         player.enabled = true;
         SetState(State.Playing);
     }
@@ -135,6 +147,7 @@ public class MazeGame : MonoBehaviour
     public void Restart()
     {
         Time.timeScale = 1f;
+        AudioListener.pause = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
@@ -207,7 +220,8 @@ public class MazeGame : MonoBehaviour
     {
         if (Current != State.Playing) return;
 
-        EndRound(State.Lost);
+        caughtRemaining = caughtDuration;
+        EndRound(State.Caught);
     }
 
     /// <summary>结束本局：停止玩家输入和鬼，切到结局状态。</summary>

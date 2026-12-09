@@ -60,6 +60,8 @@ public class MazeGhostBrain : MonoBehaviour
 
     public State CurrentState { get; private set; }
     public event Action Caught;
+    public event Action<State> StateChanged;
+    public event Action Spawned;
 
     private void Awake()
     {
@@ -91,6 +93,7 @@ public class MazeGhostBrain : MonoBehaviour
         motor.enabled = true;
         relaxRemaining = 0f;
         EnterRoam();
+        Spawned?.Invoke();
     }
 
     private void Update()
@@ -153,26 +156,34 @@ public class MazeGhostBrain : MonoBehaviour
         senses.TryTakeNoise(out _);
         if (CurrentState == state) return;
 
-        CurrentState = state;
+        SetState(state);
         relaxRemaining = 0f;
         repathRemaining = 0f;
     }
 
     private void EnterRoam()
     {
-        CurrentState = State.Roam;
+        SetState(State.Roam);
         following = false;
     }
 
     private void EnterSearch(Vector3 center)
     {
-        CurrentState = State.Search;
+        SetState(State.Search);
         searchRemaining = searchDuration;
         relaxRemaining = 0f;
         searchDestinations.Clear();
         pathfinder.GetDistances(center, searchRadius, distances);
         searchDestinations.AddRange(distances.Keys);
         BuildRoute(center);
+    }
+
+    private void SetState(State state)
+    {
+        if (CurrentState == state) return;
+
+        CurrentState = state;
+        StateChanged?.Invoke(state);
     }
 
     private void AdvanceDestination()
