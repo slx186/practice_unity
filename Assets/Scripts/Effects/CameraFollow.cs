@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 相机跟随：挂在相机的父节点（CameraRig）上，平滑跟随目标的 XY，Z 保持不变。
+/// 相机跟随：挂在相机的父节点（CameraRig）上，平滑跟随目标在水平面 XZ 上的位置，Y 保持不变。
 /// 相机本身作为子节点，震屏等效果只改子节点的局部位置，两者互不干扰。
 /// </summary>
 public class CameraFollow : MonoBehaviour
@@ -28,7 +28,7 @@ public class CameraFollow : MonoBehaviour
     private Vector3 Goal()
     {
         Vector3 goal = target.position;
-        goal.z = transform.position.z;
+        goal.y = transform.position.y;
         return goal;
     }
 }

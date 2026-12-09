@@ -9,8 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2200000000000000002}
-  - component: {fileID: 2200000000000000003}
-  - component: {fileID: 2200000000000000008}
+  - component: {fileID: 2200000000000000103}
+  - component: {fileID: 2200000000000000108}
   - component: {fileID: 2200000000000000005}
   - component: {fileID: 2200000000000000006}
   - component: {fileID: 2200000000000000007}
@@ -39,44 +39,41 @@ Transform:
   - {fileID: 2200000000000000032}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!50 &2200000000000000003
-Rigidbody2D:
+--- !u!54 &2200000000000000103
+Rigidbody:
   serializedVersion: 5
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2200000000000000001}
-  m_BodyType: 0
-  m_Simulated: 1
-  m_UseFullKinematicContacts: 0
-  m_UseAutoMass: 0
   m_Mass: 1
   m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_GravityScale: 0
-  m_Material: {fileID: 0}
+  m_AngularDamping: 0
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 0
   m_Interpolate: 1
-  m_SleepingMode: 1
+  m_Constraints: 116
   m_CollisionDetection: 1
-  m_Constraints: 4
---- !u!70 &2200000000000000008
-CapsuleCollider2D:
+--- !u!136 &2200000000000000108
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2200000000000000001}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 6200000, guid: 9a7c5e3b1d8f4a6c2e0b9d7f5a3c1e82, type: 2}
+  m_Material: {fileID: 13400000, guid: aeb6e47495ee46ccb794d54936408945, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -84,25 +81,14 @@ CapsuleCollider2D:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
   m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0.11}
-  m_Size: {x: 1.1, y: 0.3}
-  m_Direction: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.15
+  m_Height: 1.1
+  m_Direction: 0
+  m_Center: {x: 0, y: 0.5, z: 0.11}
 --- !u!114 &2200000000000000005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -320,7 +306,7 @@ Transform:
   m_GameObject: {fileID: 2200000000000000031}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.11, z: -3.3}
+  m_LocalPosition: {x: 0, y: 3.3, z: 0.11}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -402,19 +388,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 0.24
       objectReference: {fileID: 0}
     - target: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.24
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.70710677
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.70710677
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1035179016447832460, guid: 9dfe8b2c93d45e34d8a56ab1cf885212, type: 3}
       propertyPath: m_LocalRotation.y

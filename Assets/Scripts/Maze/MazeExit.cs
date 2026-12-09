@@ -5,7 +5,7 @@ using UnityEngine;
 /// 迷宫出口：根据开关状态显示门和灯。玩家进入 Trigger 时报告 Reached 或 LockedReached。
 /// 开门时机和胜负由 MazeGame 处理。
 /// </summary>
-[RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(Collider))]
 public class MazeExit : MonoBehaviour
 {
     [SerializeField] private GameObject lockedVisuals;
@@ -33,9 +33,9 @@ public class MazeExit : MonoBehaviour
         openVisuals.SetActive(IsOpen);
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private void OnTriggerEnter(Collider other)
     {
-        Rigidbody2D body = other.attachedRigidbody;
+        Rigidbody body = other.attachedRigidbody;
         if (body == null || !body.TryGetComponent(out PlayerInputController _)) return;
 
         if (IsOpen)

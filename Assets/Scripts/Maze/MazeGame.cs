@@ -192,8 +192,6 @@ public class MazeGame : MonoBehaviour
     private void OnExitReached()
     {
         if (Current != State.Playing) return;
-        player.enabled = false;
-        if (ghost != null) ghost.enabled = false;
 
         if (BestTime <= 0f || ElapsedTime < BestTime)
         {
@@ -202,16 +200,21 @@ public class MazeGame : MonoBehaviour
             PlayerPrefs.SetFloat(BestTimeKey, BestTime);
             PlayerPrefs.Save();
         }
-        SetState(State.Won);
+        EndRound(State.Won);
     }
 
     private void OnGhostCaught()
     {
         if (Current != State.Playing) return;
 
+        EndRound(State.Lost);
+    }
+
+    /// <summary>结束本局：停止玩家输入和鬼，切到结局状态。</summary>
+    private void EndRound(State result)
+    {
         player.enabled = false;
-        if (player.TryGetComponent(out TopDownMovement motor)) motor.enabled = false;
-        ghost.enabled = false;
-        SetState(State.Lost);
+        if (ghost != null) ghost.enabled = false;
+        SetState(result);
     }
 }

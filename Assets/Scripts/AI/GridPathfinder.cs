@@ -17,15 +17,11 @@ public class GridPathfinder : MonoBehaviour
     private readonly Dictionary<Vector2Int, Vector2Int> parents = new Dictionary<Vector2Int, Vector2Int>();
     private readonly Queue<Vector2Int> queue = new Queue<Vector2Int>();
 
-    public Vector2Int WorldToCell(Vector2 point) => (Vector2Int)walls.WorldToCell(point);
-    public Vector2 CellToWorld(Vector2Int cell) => walls.GetCellCenterWorld((Vector3Int)cell);
+    public Vector2Int WorldToCell(Vector3 point) => (Vector2Int)walls.WorldToCell(point);
+    public Vector3 CellToWorld(Vector2Int cell) => walls.GetCellCenterWorld((Vector3Int)cell);
 
-    public bool FindPath(Vector2 from, Vector2 to, List<Vector2> result)
-    {
-        return FindPath(from, to, result, 0f);
-    }
-
-    public bool FindPath(Vector2 from, Vector2 to, List<Vector2> result, float radius)
+    /// <summary>from 的 Y 是拉直路径时的扫掠高度，调用方传入身体碰撞体中心的高度。</summary>
+    public bool FindPath(Vector3 from, Vector3 to, List<Vector3> result, float radius)
     {
         result.Clear();
         Vector2Int start = WorldToCell(from);
@@ -80,7 +76,7 @@ public class GridPathfinder : MonoBehaviour
         return false;
     }
 
-    public void GetDistances(Vector2 from, int maxDistance, Dictionary<Vector2Int, int> result)
+    public void GetDistances(Vector3 from, int maxDistance, Dictionary<Vector2Int, int> result)
     {
         result.Clear();
         queue.Clear();
@@ -116,19 +112,28 @@ public class GridPathfinder : MonoBehaviour
         return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
     }
 
-    private void Straighten(Vector2 from, float radius, List<Vector2> path)
+    private void Straighten(Vector3 from, float radius, List<Vector3> path)
     {
+        float height = from.y;
         int wallMask = 1 << walls.gameObject.layer;
         for (int i = 0; i < path.Count; i++)
         {
             for (int j = path.Count - 1; j > i; j--)
             {
-                Vector2 offset = path[j] - from;
-                if (Physics2D.CircleCast(from, radius, offset.normalized, offset.magnitude, wallMask)) continue;
+                Vector3 offset = Planar.Offset(path[j], from);
+                float distance = offset.magnitude;
+                if (distance > 0f)
+                {
+                    bool blocked = radius > 0f
+                        ? Physics.SphereCast(from, radius, offset / distance, out _, distance, wallMask, QueryTriggerInteraction.Ignore)
+                        : Physics.Linecast(from, from + offset, wallMask, QueryTriggerInteraction.Ignore);
+                    if (blocked) continue;
+                }
                 path.RemoveRange(i, j - i);
                 break;
             }
             from = path[i];
+            from.y = height;
         }
     }
 }

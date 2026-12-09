@@ -1,11 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// 俯视角色移动：通过 Rigidbody2D（Gravity Scale = 0）驱动 8 方向速度，碰撞由物理系统负责。
+/// 俯视角色移动：通过 Rigidbody 在 XZ 平面驱动 8 方向速度，碰撞由物理系统负责。
 /// 冲刺时速度乘以倍率；同节点有 CharacterStamina 时冲刺会消耗体力，体力不足则不能冲刺。
 /// 只管运动这类逻辑状态，不碰动画/渲染；由输入或 AI 通过 SetMoveInput / SetSprint 驱动。
 /// </summary>
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Rigidbody))]
 public class TopDownMovement : MonoBehaviour, ICharacterMotor
 {
     [Tooltip("行走速度（单位/秒）")]
@@ -13,7 +13,7 @@ public class TopDownMovement : MonoBehaviour, ICharacterMotor
     [Tooltip("冲刺时的速度倍率")]
     [SerializeField, Min(1f)] private float sprintMultiplier = 1.7f;
 
-    private Rigidbody2D body;
+    private Rigidbody body;
     private CharacterStamina stamina;
     private Vector2 moveInput;
     private bool sprintHeld;
@@ -41,7 +41,7 @@ public class TopDownMovement : MonoBehaviour, ICharacterMotor
 
     private void Awake()
     {
-        body = GetComponent<Rigidbody2D>();
+        body = GetComponent<Rigidbody>();
         stamina = GetComponent<CharacterStamina>();
     }
 
@@ -50,13 +50,14 @@ public class TopDownMovement : MonoBehaviour, ICharacterMotor
         moveInput = Vector2.zero;
         sprintHeld = false;
         IsSprinting = false;
-        body.linearVelocity = Vector2.zero;
+        body.linearVelocity = Vector3.zero;
     }
 
     private void FixedUpdate()
     {
         IsSprinting = sprintHeld && IsMoving
                       && (stamina == null || stamina.TryDrain(Time.fixedDeltaTime));
-        body.linearVelocity = moveInput * (moveSpeed * (IsSprinting ? sprintMultiplier : 1f) * SpeedScale);
+        Vector3 direction = new Vector3(moveInput.x, 0f, moveInput.y);
+        body.linearVelocity = direction * (moveSpeed * (IsSprinting ? sprintMultiplier : 1f) * SpeedScale);
     }
 }

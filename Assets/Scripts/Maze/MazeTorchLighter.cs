@@ -54,13 +54,13 @@ public class MazeTorchLighter : MonoBehaviour
         CancelLighting();
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private void OnTriggerEnter(Collider other)
     {
         if (other.isTrigger && other.TryGetComponent(out MazeTorch torch))
             nearby.Add(torch);
     }
 
-    private void OnTriggerExit2D(Collider2D other)
+    private void OnTriggerExit(Collider other)
     {
         if (!other.isTrigger || !other.TryGetComponent(out MazeTorch torch)) return;
 

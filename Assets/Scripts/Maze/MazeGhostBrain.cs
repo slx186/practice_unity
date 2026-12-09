@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>在游荡、追击、追踪和搜索之间切换，并沿路径驱动鬼的移动。</summary>
-[RequireComponent(typeof(TopDownMovement), typeof(Rigidbody2D))]
-[RequireComponent(typeof(MazeGhostSenses), typeof(CapsuleCollider2D))]
+[RequireComponent(typeof(TopDownMovement), typeof(Rigidbody))]
+[RequireComponent(typeof(MazeGhostSenses), typeof(CapsuleCollider))]
 public class MazeGhostBrain : MonoBehaviour
 {
     public enum State { Roam, Chase, Track, Search }
@@ -37,26 +37,26 @@ public class MazeGhostBrain : MonoBehaviour
     private const float StuckDistance = 0.1f;
     private const float StuckTime = 1f;
     private const float RepathInterval = 0.3f;
-    // 碰撞框半宽为 0.55 时，格心离墙 0.5。留出余量可避免圆扫从重叠墙体开始。
+    // 扫掠半径取碰撞体 X、Z 半轴中较大的一个，再减去余量，避免从重叠墙体开始。
     private const float StraightenSkin = 0.1f;
 
-    private readonly List<Vector2> route = new List<Vector2>();
+    private readonly List<Vector3> route = new List<Vector3>();
     private readonly Dictionary<Vector2Int, int> distances = new Dictionary<Vector2Int, int>();
     private readonly List<Vector2Int> candidates = new List<Vector2Int>();
     private readonly List<Vector2Int> searchDestinations = new List<Vector2Int>();
     private MazeGhostSenses senses;
     private TopDownMovement motor;
-    private Rigidbody2D body;
+    private Rigidbody body;
+    private CapsuleCollider bodyCollider;
     private float straightenRadius;
     private int waypoint;
-    private Vector2 destination;
+    private Vector3 destination;
     private float repathRemaining;
     private float searchRemaining;
     private float relaxRemaining;
-    private Vector2 lastMovingPosition;
+    private Vector3 lastMovingPosition;
     private float stuckElapsed;
     private bool following;
-    private bool caught;
 
     public State CurrentState { get; private set; }
     public event Action Caught;
@@ -65,9 +65,10 @@ public class MazeGhostBrain : MonoBehaviour
     {
         senses = GetComponent<MazeGhostSenses>();
         motor = GetComponent<TopDownMovement>();
-        body = GetComponent<Rigidbody2D>();
-        Vector3 extents = GetComponent<CapsuleCollider2D>().bounds.extents;
-        straightenRadius = Mathf.Max(0f, Mathf.Max(extents.x, extents.y) - StraightenSkin);
+        body = GetComponent<Rigidbody>();
+        bodyCollider = GetComponent<CapsuleCollider>();
+        Vector3 extents = bodyCollider.bounds.extents;
+        straightenRadius = Mathf.Max(0f, Mathf.Max(extents.x, extents.z) - StraightenSkin);
     }
 
     public void Spawn(Transform[] spawns)
@@ -84,11 +85,10 @@ public class MazeGhostBrain : MonoBehaviour
             farthestDistance = distance;
         }
 
-        Vector2 position = farthest.position;
-        transform.position = position;
-        body.position = position;
+        // 两个都设：刚体位置要到下一次物理步才同步回 Transform，而同一帧选路线读的是 Transform。
+        transform.position = farthest.position;
+        body.position = farthest.position;
         motor.enabled = true;
-        caught = false;
         relaxRemaining = 0f;
         EnterRoam();
     }
@@ -133,7 +133,7 @@ public class MazeGhostBrain : MonoBehaviour
         {
             EnterSearch(transform.position);
         }
-        else if (senses.TryTakeNoise(out Vector2 noise))
+        else if (senses.TryTakeNoise(out Vector3 noise))
         {
             EnterSearch(noise);
         }
@@ -164,7 +164,7 @@ public class MazeGhostBrain : MonoBehaviour
         following = false;
     }
 
-    private void EnterSearch(Vector2 center)
+    private void EnterSearch(Vector3 center)
     {
         CurrentState = State.Search;
         searchRemaining = searchDuration;
@@ -210,29 +210,31 @@ public class MazeGhostBrain : MonoBehaviour
             BuildRoute(pathfinder.CellToWorld(candidates[UnityEngine.Random.Range(0, candidates.Count)]));
     }
 
-    private void BuildRoute(Vector2 goal)
+    private void BuildRoute(Vector3 goal)
     {
         destination = goal;
-        following = pathfinder.FindPath(transform.position, goal, route, straightenRadius);
+        Vector3 start = transform.position;
+        start.y = bodyCollider.bounds.center.y;
+        following = pathfinder.FindPath(start, goal, route, straightenRadius);
         waypoint = 0;
     }
 
     private void FollowRoute()
     {
-        Vector2 position = transform.position;
+        Vector3 position = transform.position;
         Vector2 direction = Vector2.zero;
         if (following)
         {
-            while (waypoint < route.Count && (route[waypoint] - position).sqrMagnitude < ArrivalDistance * ArrivalDistance)
+            while (waypoint < route.Count && Planar.SqrDistance(route[waypoint], position) < ArrivalDistance * ArrivalDistance)
                 waypoint++;
-            Vector2 target = waypoint < route.Count ? route[waypoint] : destination;
-            Vector2 offset = target - position;
+            Vector3 target = waypoint < route.Count ? route[waypoint] : destination;
+            Vector3 offset = Planar.Offset(target, position);
             following = offset.sqrMagnitude >= ArrivalDistance * ArrivalDistance;
-            if (following) direction = offset.normalized;
+            if (following) direction = new Vector2(offset.x, offset.z).normalized;
         }
         motor.SetMoveInput(direction);
 
-        if (!following || (position - lastMovingPosition).sqrMagnitude >= StuckDistance * StuckDistance)
+        if (!following || Planar.SqrDistance(position, lastMovingPosition) >= StuckDistance * StuckDistance)
         {
             stuckElapsed = 0f;
             lastMovingPosition = position;
@@ -250,13 +252,12 @@ public class MazeGhostBrain : MonoBehaviour
         motor.enabled = false;
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private void OnTriggerEnter(Collider other)
     {
-        Rigidbody2D body = other.attachedRigidbody;
-        if (!isActiveAndEnabled || caught || game.Current != MazeGame.State.Playing ||
+        Rigidbody body = other.attachedRigidbody;
+        if (!isActiveAndEnabled || game.Current != MazeGame.State.Playing ||
             body == null || !body.TryGetComponent(out PlayerInputController _)) return;
 
-        caught = true;
         Caught?.Invoke();
     }
 

@@ -16,14 +16,22 @@ public class MazeGhostSenses : MonoBehaviour
     [Tooltip("鬼听见火把点燃的最大直线距离（格）")]
     [SerializeField, Min(0f)] private float torchHearingRange = 12f;
 
+    private Collider bodyCollider;
+    private Collider playerCollider;
     private float trackingRemaining;
-    private Vector2 noisePosition;
+    private Vector3 noisePosition;
     private bool hasNoise;
 
     public bool CanSeePlayer { get; private set; }
     public bool IsTracking => trackingRemaining > 0f;
-    public Vector2 PlayerPosition => player.transform.position;
+    public Vector3 PlayerPosition => player.transform.position;
     public float SightRange => sightRange;
+
+    private void Awake()
+    {
+        bodyCollider = GetComponent<Collider>();
+        playerCollider = player.GetComponent<Collider>();
+    }
 
     private void OnEnable()
     {
@@ -42,10 +50,12 @@ public class MazeGhostSenses : MonoBehaviour
     {
         if (game.Current != MazeGame.State.Playing) return;
 
-        Vector2 position = transform.position;
-        Vector2 target = PlayerPosition;
-        CanSeePlayer = LineOfSight.Check(position, target, sightRange, occluders);
-        bool heardSprint = player.IsSprinting && (target - position).sqrMagnitude <= sprintHearingRange * sprintHearingRange;
+        Vector3 position = transform.position;
+        Vector3 target = PlayerPosition;
+        Vector3 sightStart = new Vector3(position.x, bodyCollider.bounds.center.y, position.z);
+        Vector3 sightTarget = new Vector3(target.x, playerCollider.bounds.center.y, target.z);
+        CanSeePlayer = LineOfSight.Check(sightStart, sightTarget, sightRange, occluders);
+        bool heardSprint = player.IsSprinting && Planar.SqrDistance(target, position) <= sprintHearingRange * sprintHearingRange;
         if (CanSeePlayer || (IsTracking && heardSprint))
         {
             trackingRemaining = trackTime;
@@ -58,7 +68,7 @@ public class MazeGhostSenses : MonoBehaviour
         }
     }
 
-    public bool TryTakeNoise(out Vector2 position)
+    public bool TryTakeNoise(out Vector3 position)
     {
         position = noisePosition;
         bool heard = hasNoise;
@@ -68,12 +78,12 @@ public class MazeGhostSenses : MonoBehaviour
 
     private void OnTorchLit(MazeTorch torch)
     {
-        Vector2 position = torch.transform.position;
-        if ((position - (Vector2)transform.position).sqrMagnitude <= torchHearingRange * torchHearingRange)
+        Vector3 position = torch.transform.position;
+        if (Planar.SqrDistance(position, transform.position) <= torchHearingRange * torchHearingRange)
             Hear(position);
     }
 
-    private void Hear(Vector2 position)
+    private void Hear(Vector3 position)
     {
         noisePosition = position;
         hasNoise = true;

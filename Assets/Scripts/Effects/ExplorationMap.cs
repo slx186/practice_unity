@@ -8,7 +8,7 @@ using UnityEngine.Tilemaps;
 /// 记录：一张覆盖地图的贴图，每格 PixelsPerCell × PixelsPerCell 个像素，alpha 1 = 没去过、0 = 去过。
 ///   视点（玩家的眼睛光源）到地面上某个像素之间没有被挡视线的碰撞体挡住、且在光源范围内，这个像素就算去过；
 ///   同时把它周围一格内属于墙的像素也揭开，所以走过的走廊两侧的墙顶会留在记忆里。只检查还没去过的像素。
-/// 显示：用 URP 的 Decal Projector 按世界坐标投影。墙的正面随它前方的走廊一起显示；
+/// 显示：用 URP 的 Decal Projector 沿 −Y 投影，在世界 XZ 平面取样。墙的正面随它前方的走廊一起显示；
 ///   URP Unlit 道具接收 DBuffer 贴花，没去过时会被涂黑。主角的 Spine 着色器不接收贴花。
 ///
 /// 地图范围取自墙的 Tilemap；视点位置和范围取自拖进来的光源，都不另存一份。
@@ -32,7 +32,8 @@ public class ExplorationMap : MonoBehaviour
     private const float ProjectorDepth = 20f;
 
     private BoundsInt area;
-    private Vector2 cellSize;
+    private Vector3 origin;
+    private Vector3 pixelStep;
     private int width;
     private int height;
     private bool[] explored;
@@ -41,16 +42,16 @@ public class ExplorationMap : MonoBehaviour
     private Texture2D texture;
     private Material fogMaterial;
     private bool dirty;
-    private Vector2 lastEye;
+    private Vector3 lastEye;
     private bool computed;
 
     /// <summary>点在眼睛光范围内，且视线没有被墙挡住时返回 true。</summary>
-    public bool IsInSight(Vector2 point)
+    public bool IsInSight(Vector3 point)
     {
         return IsInSight(point, eye.transform.position, eye.range);
     }
 
-    private bool IsInSight(Vector2 point, Vector2 eyePos, float range)
+    private bool IsInSight(Vector3 point, Vector3 eyePos, float range)
     {
         return LineOfSight.Check(eyePos, point, range, occluders);
     }
@@ -59,7 +60,6 @@ public class ExplorationMap : MonoBehaviour
     {
         walls.CompressBounds();
         area = walls.cellBounds;
-        cellSize = walls.layoutGrid.cellSize;
         width = area.size.x * PixelsPerCell;
         height = area.size.y * PixelsPerCell;
 
@@ -88,20 +88,21 @@ public class ExplorationMap : MonoBehaviour
         fogMaterial.SetTexture("Base_Map", texture);
         fog.material = fogMaterial;
 
-        // 投影框正对地图：从地面上方往 +Z（朝地面）投，覆盖整个地图范围
-        Vector3 min = walls.CellToWorld(area.min);
-        Vector2 size = Vector2.Scale(new Vector2(area.size.x, area.size.y), cellSize);
-        fog.transform.SetPositionAndRotation(
-            new Vector3(min.x + size.x * 0.5f, min.y + size.y * 0.5f, -ProjectorDepth * 0.5f),
-            Quaternion.identity);
-        fog.size = new Vector3(size.x, size.y, ProjectorDepth + 1f);
+        // XZY 把格子的 x、y 轴摆到世界 X、Z。边界和像素步长从 Tilemap 的世界坐标求出。
+        origin = walls.CellToWorld(area.min);
+        Vector3 size = walls.CellToWorld(new Vector3Int(area.xMax, area.yMax, area.zMin)) - origin;
+        pixelStep = new Vector3(size.x / width, 0f, size.z / height);
+        Vector3 center = origin + size * 0.5f;
+        center.y = ProjectorDepth * 0.5f;
+        fog.transform.SetPositionAndRotation(center, Quaternion.Euler(90f, 0f, 0f));
+        fog.size = new Vector3(size.x, size.z, ProjectorDepth + 1f);
         fog.pivot = Vector3.zero;
     }
 
     private void Update()
     {
-        Vector2 eyePos = eye.transform.position;
-        if (!computed || (eyePos - lastEye).sqrMagnitude > RecomputeDistance * RecomputeDistance)
+        Vector3 eyePos = eye.transform.position;
+        if (!computed || Planar.SqrDistance(eyePos, lastEye) > RecomputeDistance * RecomputeDistance)
         {
             computed = true;
             lastEye = eyePos;
@@ -116,15 +117,12 @@ public class ExplorationMap : MonoBehaviour
         }
     }
 
-    private void Reveal(Vector2 eyePos, float range)
+    private void Reveal(Vector3 eyePos, float range)
     {
-        Vector2 origin = walls.CellToWorld(area.min);
-        Vector2 pixelSize = cellSize / PixelsPerCell;
-
-        int x0 = Mathf.Max(0, Mathf.FloorToInt((eyePos.x - range - origin.x) / pixelSize.x));
-        int x1 = Mathf.Min(width - 1, Mathf.CeilToInt((eyePos.x + range - origin.x) / pixelSize.x));
-        int y0 = Mathf.Max(0, Mathf.FloorToInt((eyePos.y - range - origin.y) / pixelSize.y));
-        int y1 = Mathf.Min(height - 1, Mathf.CeilToInt((eyePos.y + range - origin.y) / pixelSize.y));
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((eyePos.x - range - origin.x) / pixelStep.x));
+        int x1 = Mathf.Min(width - 1, Mathf.CeilToInt((eyePos.x + range - origin.x) / pixelStep.x));
+        int y0 = Mathf.Max(0, Mathf.FloorToInt((eyePos.z - range - origin.z) / pixelStep.z));
+        int y1 = Mathf.Min(height - 1, Mathf.CeilToInt((eyePos.z + range - origin.z) / pixelStep.z));
 
         for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++)
@@ -132,7 +130,7 @@ public class ExplorationMap : MonoBehaviour
             int i = y * width + x;
             if (explored[i] || isWall[i]) continue;
 
-            Vector2 point = origin + new Vector2((x + 0.5f) * pixelSize.x, (y + 0.5f) * pixelSize.y);
+            Vector3 point = origin + new Vector3((x + 0.5f) * pixelStep.x, 0f, (y + 0.5f) * pixelStep.z);
             if (!IsInSight(point, eyePos, range)) continue;
 
             MarkExplored(x, y);
