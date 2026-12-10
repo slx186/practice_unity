@@ -1,7 +1,7 @@
 # 迷宫逃脱 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_02.unity`　引擎：Unity 6000.3（URP、3D 物理、Tilemap、Input System）　平台：PC，基准分辨率 1920 × 1080
-> 状态：**M5a.3 完成**（鬼的压力表现修正）；M5b 伤害机关与生命值待做。
+> 状态：**M5c 完成**（操作与目标说明）。下一步候选见 §9 规划（迷宫关卡改版），M5b 伤害机关与生命值暂缓。
 
 ---
 
@@ -30,6 +30,7 @@
 | M5a.2 | 鬼的声音与压力演出（第一轮） | 完成，后续由 M5a.3 修正 |
 | M5a.3 | 鬼的压力表现修正 | 完成 |
 | M5b | 伤害机关与生命值 | 待做 |
+| M5c | 操作与目标说明 | 完成 |
 | M6 | 正式音效、场景美术、性能优化（§8） | 待设计 |
 
 ---
@@ -47,7 +48,7 @@
 | 暂停 / 继续 | Esc | MazeGame 的 Pause |
 | 重开 | R（暂停、逃出成功或被抓失败时生效） | MazeGame 的 Restart |
 
-暂停、胜利和失败面板上的按钮均可用鼠标点击。
+界面上的键名从输入配置读取，改键位后，下次进入关卡时说明自动更新。暂停、胜利和失败面板上的按钮均可用鼠标点击。
 
 ### 2.2 冲刺与体力
 
@@ -92,9 +93,9 @@
 | 点燃 | 站进火把的交互范围，**按住** E（手柄 South 键）读条 1 秒；读条中松开 = 取消，进度清零 |
 | 读条时 | 角色不能移动（移动输入被忽略），此时仍可能被鬼抓住 |
 | 点燃后 | 永久亮着：一盏暖色、投阴影的点光源，照亮周围，成为地标；不能再交互 |
-| 出口没开 | 暗红门保持关闭，进入触发区时显示带底板的"点燃全部火把才能离开 (2/5)"，约 2 秒后消失 |
+| 出口没开 | 暗红门保持关闭，本局首次进入触发区时显示带底板的“点燃全部火把才能离开 (2/5)”，2.5 秒后消失 |
 | 出口打开 | 门变回现在的青色，带引导光，走进去胜利 |
-| HUD | 进行中和暂停时左上角显示"火把 2/5"。走近未点燃的火把时，在火盆头顶显示 E 键徽章与"点燃"；按住时外圈从顶部顺时针填充，松键清零，点燃后隐藏 |
+| HUD | 进行中和暂停时，左上角显示“点燃火把 2/5”，点齐后换成冷青色的“出口已打开——逃出去！”。右下角操作条仅在进行中显示，首把点燃后用 1 秒淡出，本局不再出现。鬼出现和火把点齐时，中上方各提示一次；每次走到未开的出口都提示当前进度。提示显示 2.5 秒，新提示直接替换旧提示。走近未点燃的火把时，火盆头顶显示交互键徽章与“点燃”，按住时外圈从顶部顺时针填充，松键清零，点燃后隐藏 |
 | 暂停 | 读条被打断（暂停时输入组件关闭，按键读不到），恢复后要重新按住 |
 
 | 类型 | 退路 | 数量 | 体验 |
@@ -218,6 +219,7 @@
 | `CharacterStamina` | Characters | 体力：消耗、延迟恢复、力竭门槛 |
 | `SpineCharacterView` | Characters | Spine 表现层，读 `ICharacterMotor` 驱动 run 动画和左右朝向（两个玩法共用） |
 | `PlayerInputController` | Input | 各玩法通用：读取 Move、Sprint 和 Interact。移动和冲刺交给 `ICharacterMotor`；`MoveLocked` 时向移动组件发送零输入并关闭冲刺 |
+| `InputActionDisplay` | Input | 读取 action 的第一个键盘绑定显示名，支持复合绑定 |
 | `CameraFollow` | Effects | 挂在 CameraRig 上平滑跟随目标的水平位置（只动 XZ）。震屏只动子节点 Main Camera |
 | `CameraShake` | Effects | 通用震屏，可绑定受伤事件，也可由脚本调用 `Shake()`。偏移在相机自身的画面平面内 |
 | `ExplorationMap` | Effects | 记录去过的地方，用 Decal 涂黑未探索区域，并提供 `IsInSight` 视线判定（§5.4） |
@@ -232,8 +234,9 @@
 | `MazeExit` | Maze | 切换锁定和开启两组门与灯；进入 Trigger 时发出 `LockedReached` 或 `Reached` |
 | `MazeTorch` | Maze | 提供徽章锚点 `PromptAnchor`；点燃时将火盆设为持续原色，开启火焰与灯光并发出 `Lit` |
 | `MazeTorchLighter` | Maze | 跟踪交互范围内的火把，按住交互键时锁移动并累计进度 |
-| `MazeTorchHUD` | Maze/UI | 将火把锚点投影到 HUD，显示按键徽章、环形进度、计数与出口锁定提示 |
-| `MazeFlowPanels` | Maze/UI | 显示开始、暂停、胜利和失败面板，更新用时与纪录并转发按钮操作 |
+| `MazeTorchHUD` | Maze/UI | 将火把锚点投影到 HUD，显示按键徽章和环形进度 |
+| `MazeGuide` | Maze/UI | 管理目标栏、开局操作条和关键提示条，填入界面键名 |
+| `MazeFlowPanels` | Maze/UI | 显示开始、暂停、胜利和失败面板，控制开始提示呼吸闪烁，更新用时与纪录并转发按钮操作 |
 
 通用脚本放在各自的通用目录。`Maze*` 是本玩法专属，放在 `Scripts/Maze/`。
 
@@ -263,8 +266,12 @@ Floor      一块铺满迷宫范围的面片（37 × 25），URP Lit，接收阴
 | `Wall` Tile | `Assets/Art/Maze/Tiles/Wall.asset` | 普通 Tile：Instanced Game Object = `Wall` prefab，碰撞由实例提供；Sprite = `Wall_Preview`，只用于调色盘里的预览 |
 | `Wall` prefab | `Assets/Prefabs/Maze/Wall.prefab` | 全部节点在 Wall 层。Body 为位置 (0, 2, 0)、缩放 (1, 4, 1) 的 Cube，带 1 × 1 × 1 的本地 BoxCollider，投影子。Front 为位置 (0, 2, −0.501)、缩放 (1, 4, 1) 的南面面片，两者均为单位旋转。Front 使用`M_WallFront`，不投影子 |
 | 调色盘 | `Assets/Art/Maze/Palettes/Maze_Palette.prefab` | 只有一枚 Wall 图章；Active Tilemap 选 Walls 刷 / 擦 |
-| 材质 | `Assets/Art/Maze/Materials/` | `M_Floor`、`M_WallFront`、`M_WallTop`（URP Lit）；`M_Floor` 的 `_BaseMap` 和 `_MainTex` 平铺为 (37, 25)，每格一张贴图；`M_ExplorationFog`（URP Decal 着色器） |
-| 贴图 | `Assets/Art/Maze/Textures/` | `T_Floor`、`T_WallFront`（普通贴图，可平铺） |
+| 材质 | `Assets/Art/Maze/Materials/` | 场景：`M_Floor`、`M_WallFront`、`M_WallTop`（URP Lit），`M_Floor` 的 `_BaseMap` 和 `_MainTex` 平铺为 (37, 25)，每格一张贴图；`M_ExplorationFog`（URP Decal 着色器）。道具与角色：`M_TorchBrazier`、`M_TorchFlame`、`M_ExitDoor`、`M_ExitDoorLocked`、`M_Ghost`（`GhostSway` 着色器）、`M_GhostShadow` |
+| 贴图 | `Assets/Art/Maze/Textures/` | `T_Floor`、`T_WallFront`（可平铺），`T_TorchBrazier`、`T_TorchFlame`、`T_Ghost`、`T_SoftShadow` |
+| 着色器 | `Assets/Art/Maze/Shaders/GhostSway.shader` | 女鬼专用：不受光、双面、按高度水平波动、下缘渐隐 |
+| 界面贴图 | `Assets/Art/Maze/UI/` | `T_UICircle`、`T_UIRing`（火把徽章） |
+| 音效 | `Assets/Audio/Maze/` | 5 段，来源与处理见 `Art.md` §1 |
+| 物理材质 | `Assets/Physics/NoFriction3D.physicMaterial` | 玩家和鬼的胶囊用，摩擦为 0，贴墙移动不卡 |
 
 **通道规格**（关卡设计必须遵守）
 
@@ -344,16 +351,21 @@ y=0  #####################################
 **MazeHUD prefab**（`Assets/Prefabs/Maze/MazeHUD.prefab`）：从 ShaftHUD 复制改出，白模阶段沿用它的面板和按钮贴图。
 
 ```
-MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchHUD）
+MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchHUD + MazeGuide）
 ├ Vignette      全屏四角压暗
 ├ StaminaBar    左下角体力条（底条 + Fill）
-├ TorchCounter  左上角火把计数（进行中与暂停时显示）
+├ Objective     左上角当前目标（进行中与暂停时显示），40 号字，带淡阴影（Shadow），经过亮处时也看得清
 ├ TorchPrompt   跟随火把头顶，含 Badge、RingTrack、RingFill、Key、Label
-├ ExitLockedHint  中间偏上的提示，带自适应文字宽度的底板
-├ StartPanel    "按任意键开始" + 最快纪录（没有纪录时隐藏）
-├ PausePanel    暂停：继续 (Esc) / 重开 (R)
-├ WinPanel      逃出成功：用时、最快纪录、新纪录标记、再来一局 (R)
-└ LosePanel     被抓住了：坚持用时、再来一局 (R)
+├ ControlsBar   右下角开局操作条（CanvasGroup + Text）
+├ HintBar       中上方关键提示，带自适应文字宽度的底板
+├ StartPanel
+│ ├ Dim        全屏黑色遮罩，透明度 0.6
+│ └ Card       960 × 680，复用暂停面板底板
+│   └ Title、Goals、Divider、Controls、Hint、Best（没有纪录时隐藏）。Goals 用 ContentSizeFitter 按文字宽度收紧，整块居中、块内左对齐
+├ PausePanel    760 × 800 的 Frame
+│ └ Title、ResumeButton、RestartButton、Divider、Goals（同上，整块居中）、Controls
+├ WinPanel      逃出成功、用时、最快纪录、新纪录标记、再来一局
+└ LosePanel     被抓住了、坚持用时、再来一局
 ```
 
 **MazeExit prefab**（`Assets/Prefabs/Maze/MazeExit.prefab`）
@@ -397,20 +409,102 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 
 **物理层**：Wall 为第 6 层，Ghost 为第 7 层。3D 碰撞矩阵中 Ghost 仅与 Wall 碰撞，Default 层的 CatchZone 负责抓人。
 
-### 4.6 数值放在哪
+### 4.6 调参指南（数值放在哪）
 
-| 数值 | 位置 |
-|---|---|
-| 玩家行走速度、冲刺倍率、体力和眼睛光源 | `MazePlayer` prefab |
-| 点燃用时、交互范围和暖光 | `MazeTorch` prefab |
-| 鬼的速度、感知和决策 | `MazeGhost` prefab |
-| 鬼的抽泣、浮动、摇摆和抽搐 | `MazeGhost` 的 `MazeGhostView` 与 Voice 音源 |
-| 波动幅度、波数、速度和裙摆渐隐 | `M_Ghost` 的 `GhostSway` 参数 |
-| 威胁度、心跳拍点、褪色、脉冲、光闪烁和被抓闪红 | Scene_02 的 `MazeDread` |
-| 被抓演出时长 | Scene_02 的 `MazeGame.caughtDuration` |
-| 被抓震屏幅度和时长 | Main Camera 的 `CameraShake` |
-| 出口提示时长与文字 | `MazeHUD` prefab |
-| 环境光、色调映射和基础暗角 | Scene_02 的 Lighting 设置、`Maze_VolumeProfile` |
+**怎么改**：prefab 在 Project 窗口的 `Assets/Prefabs/Maze/` 下，双击打开后选中对应节点，在 Inspector 里找到组件和字段。场景对象在 Scene_02 的 Hierarchy 里选中。
+
+- 改**prefab**而不是场景里的实例：场景里 Player、Ghost、Torch1～5 都是 prefab 实例，在实例上改会变成"覆盖"，其他实例不会跟着变。
+- Play 模式下改的数值，退出时会被还原。可以先在 Play 模式里试出合适的值，记下后退出再填。
+
+#### 玩家（`Assets/Prefabs/Maze/MazePlayer.prefab`）
+
+| 想调什么 | 节点 → 组件 | 字段 | 当前值 | 说明 |
+|---|---|---|---|---|
+| 行走速度 | 根 → `TopDownMovement` | Move Speed | 6 | 单位/秒 |
+| 冲刺倍率 | 根 → `TopDownMovement` | Sprint Multiplier | 1.7 | 冲刺速度 = 6 × 1.7 = 10.2 |
+| 体力上限 | 根 → `CharacterStamina` | Max Stamina | 100 | — |
+| 冲刺消耗 | 根 → `CharacterStamina` | Drain Per Second | 30 | 满体力约冲 3.3 秒 |
+| 体力恢复 | 根 → `CharacterStamina` | Regen Per Second / Regen Delay | 20 / 0.8 秒 | 停止冲刺 0.8 秒后开始恢复 |
+| 力竭门槛 | 根 → `CharacterStamina` | Recover Ratio | 0.3 | 耗尽后恢复到 30% 才能再冲 |
+| 按键 | 根 → `PlayerInputController` | Move / Sprint / Interact | WASD、方向键 / Left Shift / E | 展开 action 改 binding |
+| 碰撞大小 | 根 → `CapsuleCollider` | Radius / Height | 0.15 / 1.1 | 影响能否通过窄口 |
+| 视野范围 | EyeLight → `Light` | Range | 14 | 同时决定照明范围、探索记忆范围，以及玩家能看见鬼和火盆的距离 |
+| 视野亮度 | EyeLight → `Light` | Intensity | 40 | 压力表现会在运行时临时降低它 |
+
+#### 火把（`Assets/Prefabs/Maze/MazeTorch.prefab`）
+
+| 想调什么 | 节点 → 组件 | 字段 | 当前值 |
+|---|---|---|---|
+| 点燃需要按住多久 | 根 → `MazeTorch` | Light Duration | 1 秒 |
+| 交互范围 | 根 → 勾选了 Is Trigger 的 `SphereCollider` | Radius | 1.2 |
+| 点燃后的照明 | Lit/Light → `Light` | Range / Intensity | 7 / 25 |
+| 火光跳动 | Lit/Light → `LightFlicker` | Intensity Amount / Scale Amount / Speed | 0.15 / 0.06 / 6 |
+
+#### 女鬼（`Assets/Prefabs/Maze/MazeGhost.prefab`）
+
+| 想调什么 | 节点 → 组件 | 字段 | 当前值 | 说明 |
+|---|---|---|---|---|
+| 追击速度 | 根 → `TopDownMovement` | Move Speed | 5 | 追击、追踪的基础速度。Sprint Multiplier 保持 1（鬼不冲刺） |
+| 游荡、搜索速度 | 根 → `MazeGhostBrain` | Roam Speed Scale | 0.5 | 追击速度的比例，即 2.5 |
+| 越点越快 | 根 → `MazeGhostBrain` | Speed Bonus Per Torch | 0.05 | 每点一把速度 +5%，点齐为 ×1.25；设 0 关闭 |
+| 游荡时离玩家多远 | 根 → `MazeGhostBrain` | Roam Min / Max Distance | 12 / 30 格 | 目的地按路径距离选；越小遭遇越频繁 |
+| 甩掉后的喘息 | 根 → `MazeGhostBrain` | Relax Duration | 15 秒 | 喘息期内游荡不往玩家附近靠 |
+| 搜索范围、时长 | 根 → `MazeGhostBrain` | Search Radius / Search Duration | 6 格 / 10 秒 | — |
+| 视距 | 根 → `MazeGhostSenses` | Sight Range | 10 | 360°，被墙挡住看不见 |
+| 追踪时长 | 根 → `MazeGhostSenses` | Track Time | 3 秒 | 丢失视线后仍知道玩家真实位置的时间，越长越难甩 |
+| 听到冲刺 | 根 → `MazeGhostSenses` | Sprint Hearing Range | 5 | 穿墙 |
+| 听到点火 | 根 → `MazeGhostSenses` | Torch Hearing Range | 12 | 穿墙 |
+| 抓人距离 | CatchZone → `SphereCollider` | Radius | 0.45 | — |
+| 抽泣音量、音调 | 根 → `MazeGhostView` | Roam / Pursuit Volume、Roam / Pursuit Pitch、Blend Time | 0.5 / 1、1 / 1.2、0.5 秒 | — |
+| 多远能听到抽泣 | Voice → `AudioSource` → 3D Sound Settings | Min / Max Distance | 2 / 12 | 线性衰减 |
+| 飘浮、摇摆 | 根 → `MazeGhostView` | Hover Height / Bob Height / Bob Period / Sway Angle | 0.6 / 0.5 / 2.2 秒 / 3° | 竖直方向在画面上约按 0.3 显示 |
+| 追击抽搐 | 根 → `MazeGhostView` | Twitch Interval / Twitch Offset | 2～4 秒 / 0.15 | — |
+| 头发、裙摆波动 | `Assets/Art/Maze/Materials/M_Ghost` | Wave Amplitude / Frequency / Speed、Hem Fade | 0.02 / 3 / 1.5、0.15 | 改材质，所有女鬼生效 |
+| 出生点 | Scene_02 → GhostSpawns 下的 Spawn1～4 | Transform 位置 | 见 §4.5 | 首个火把点燃时，选离玩家路径最远的一个 |
+
+#### 压力表现（Scene_02 → `MazeDread` 物体）
+
+| 想调什么 | 字段 | 当前值 |
+|---|---|---|
+| 多近开始紧张 | Dread Range | 10 格 |
+| 游荡时的最大威胁度 / 追击时的最低威胁度 | Roam Max / Pursuit Min | 0.5 / 0.6 |
+| 紧张来得多快、退得多慢 | Rise Time / Fall Time | 0.5 / 2.5 秒 |
+| 心跳何时出现、快慢范围 | Heartbeat Threshold / Heartbeat Pitch | 0.15 / 0.8～1.5 |
+| 褪色程度、冷色 | Desaturation / Cold Tint | −70 / (0.8, 0.88, 1) |
+| 镜头脉冲 | Pulse Zoom / Pulse Decay | 0.03 / 0.12 秒 |
+| 光偶尔一暗 | Flicker Threshold / Flicker Depth | 0.7 / 0.6 |
+| 被抓闪红 | Caught Tint / Flash Exposure / Caught Exposure | (1, 0.3, 0.3) / 1.2 / −1 |
+| 心跳拍点 | Beat Offsets | 0.042, 0.318（换心跳音效时要重新测） |
+| 心跳、出场与被抓提示音的音量 | MazeDread 物体上两个 `AudioSource` 的 Volume | 心跳由脚本控制；提示音 1 |
+
+#### 流程、镜头、界面、声音
+
+| 想调什么 | 位置 | 字段 | 当前值 |
+|---|---|---|---|
+| 被抓演出时长 | Scene_02 → MazeGame → `MazeGame` | Caught Duration | 0.5 秒 |
+| 开始、暂停、重开按键 | Scene_02 → MazeGame → `MazeGame` | Start / Pause / Restart | 任意键 / Esc / R |
+| 被抓震屏 | Scene_02 → CameraRig/Main Camera → `CameraShake` | Amplitude / Duration | 0.5 / 0.5 秒 |
+| 镜头跟随平滑 | Scene_02 → CameraRig → `CameraFollow` | Smooth Time | 0.15 秒 |
+| 目标文字和开启颜色 | `MazeHUD.prefab` → 根 → `MazeGuide` | Objective Format / Exit Open Text / Exit Open Color | “点燃火把 {0}/{1}” / “出口已打开——逃出去！” / (0.45, 0.85, 1) |
+| 提示文案与时长 | `MazeHUD.prefab` → 根 → `MazeGuide` | Ghost Appeared Text / All Lit Text / Exit Locked Format / Hint Duration | “火光惊醒了什么东西……” / “所有火把已点燃，出口已打开” / “点燃全部火把才能离开 ({0}/{1})” / 2.5 秒 |
+| 开局操作条淡出 | `MazeHUD.prefab` → 根 → `MazeGuide` | Controls Fade Time | 1 秒 |
+| 开始提示呼吸周期 | `MazeHUD.prefab` → 根 → `MazeFlowPanels` | Start Hint Period | 1.6 秒，透明度 0.45～1 |
+| 结算文字格式 | `MazeHUD.prefab` → 根 → `MazeFlowPanels` | Time / Best / Lose Time Format | "用时 {0}" / "最快纪录 {0}" / "坚持了 {0}" |
+| 环境底噪音量 | Scene_02 → Ambience → `AudioSource` | Volume | 1 |
+| 环境光、色调、基础暗角 | Window → Rendering → Lighting → Environment；`Assets/Settings/Maze_VolumeProfile` | — | 见 §4.3 |
+
+#### 只能改代码的常量
+
+这些数值一般不需要调，写在脚本里：
+
+| 脚本 | 常量 | 值 | 作用 |
+|---|---|---|---|
+| `MazeGhostBrain` | `RepathInterval` | 0.3 秒 | 追击时重算路线的间隔 |
+| `MazeGhostBrain` | `ArrivalDistance` | 0.15 格 | 离路点多近算到达 |
+| `MazeGhostBrain` | `StuckDistance` / `StuckTime` | 0.1 格 / 1 秒 | 卡住判定，卡住后重算路线 |
+| `MazeGhostBrain` | `StraightenSkin` | 0.1 格 | 路径拉直时扫掠半径比碰撞框小这么多 |
+| `MazeGhostView` | `TwitchDuration` | 0.08 秒 | 一次抽搐的时长 |
+| `ExplorationMap` | `PixelsPerCell` / `RecomputeDistance` | 2 / 0.25 格 | 探索记忆的精度和重算频率 |
 
 ---
 
@@ -447,15 +541,16 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 - 暂停时令 `Time.timeScale = 0`、`AudioListener.pause = true` 并关闭输入，继续时恢复。重开键在 `Paused`、`Won`、`Lost` 响应。重开时恢复时间和声音后按 build index 重载 Scene_02，销毁 `MazeGame` 时也恢复时间和声音。
 - 进入已开启的出口时比较并保存最快用时，再调用 `EndRound(State.Won)`。被鬼抓到时以 `EndRound(State.Caught)` 开始 0.5 秒倒计时，到时切入 `Lost`。`MazeDread` 从只读属性 `CaughtDuration` 获取曝光过渡时长。
 - `EndRound` 关闭玩家输入和鬼的决策 / 移动组件，后续帧停止计时，感知只在 `Playing` 更新。玩家输入在关闭时清零，刚体速度在下一物理步归零。
-- `MazeFlowPanels` 到 `Lost` 才显示失败面板。`Caught` 期间火把计数、交互徽章和出口提示都隐藏。
+- `MazeFlowPanels` 到 `Lost` 才显示失败面板。`Caught` 期间隐藏目标栏、操作条、交互徽章和提示条。`Ready` 时用不受时间缩放影响的正弦波控制开始提示的透明度。
 
 ### 5.6 火把与出口
 
 - `MazeTorchLighter` 记录进入和离开的火把 Trigger。按住交互键时，按 `Time.deltaTime / LightDuration` 累加进度，同时通过 `MoveLocked` 将移动和冲刺输入清零。松开键、离开范围或暂停时清零。
 - 进度满后调用 `MazeTorch.Ignite()`，开启火焰和暖光，并只发出一次 `Lit`。
 - `MazeGame` 根据 `Lit` 更新火把计数并发出 `TorchesChanged`。全部点燃时调用 `MazeExit.Open()`。测试场景未配置火把时，出口开局即开。
-- `MazeExit` 根据门的状态发出 `Reached` 或 `LockedReached`。`MazeGame` 只在进行中转发 `ExitLocked`，`MazeTorchHUD` 据此显示 2 秒提示，并读取火把计数与点燃进度。
+- `MazeExit` 根据门的状态发出 `Reached` 或 `LockedReached`。`MazeGame` 只在进行中转发 `ExitLocked`。
 - 镜头更新后，`MazeTorchHUD` 将交互目标的 `PromptAnchor` 用主相机换算到 Overlay 画布坐标，并用读条进度设置 `RingFill.fillAmount`。
+- `MazeGuide` 监听 `MazeGhostBrain.Spawned`、`MazeGame.TorchesChanged` 和 `MazeGame.ExitLocked`，更新目标、触发开局操作条淡出或替换提示。离开 `Playing` 时清除提示和淡出状态。
 
 ### 5.7 鬼怪 AI
 
@@ -473,12 +568,22 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 - `MazeGhostView` 单独更新 Body 的本地变换。基础位上移 0.6，按 2.2 秒周期浮动 ±0.5，按 1.3 倍周期绕 Z 摇摆 ±3°。追击或追踪时隔 2～4 秒水平抖动 ±0.15、持续 0.08 秒，首帧隐藏 Body。动作使用游戏时间，随机源独立于 AI。
 - `GhostSway` 片元采样按高度作水平波动（幅度 0.02 UV、波数 3、速度 1.5），下缘 15% 渐隐。立牌沿底部摆动时，位置固定的影子按浮动缩小到 0.85 倍。Body 和 Shadow 共用 `SightTint` 的 `_BaseColor`。
 
+### 5.9 操作与目标说明
+
+- 开始说明卡和暂停面板展示点燃 5 个火把、点齐后开出口、火光和奔跑声会引来她三条目标，以及移动、冲刺、按住交互键点火、暂停的键位。说明卡另有“按任意键开始”和最快纪录。
+- `MazeGuide.Awake` 从 `PlayerInputController` 的 `MoveAction`、`SprintAction`、`InteractAction` 和 `MazeGame` 的 `PauseAction`、`RestartAction` 读取键名，一次性替换 `keyTexts` 中的 `{move}`、`{sprint}`、`{interact}`、`{pause}`、`{restart}`。开始和暂停面板的键位、开局操作条、火把徽章及各流程按钮共用这一套绑定。
+- `InputActionDisplay.Keyboard` 跳过手柄等非键盘绑定，使用 `GetBindingDisplayString` 获取显示名。复合绑定中各部分都是单字符时连写，四向单键按上、左、下、右得到 WASD，其余多字符组合以 `/` 分隔。
+- 布局、字体、颜色和文案在 `MazeHUD.prefab` 中设置。界面沿用 Unity 内置字体，正式中文字体方案见 `Art.md` §4.3。
+
 ---
 
 ## 6. 设计决策记录
 
 | 决策 | 原因 |
 |---|---|
+| 开局讲清楚，游戏中只在关键时刻提示 | 常驻说明会挡住画面，也会削弱恐怖感 |
+| 键位文字从输入配置读取 | 按键只存一份，改键位时说明自动更新 |
+| 目标和提示从 `MazeTorchHUD` 拆到 `MazeGuide` | 徽章跟随场景里的火把，目标和提示属于全局界面 |
 | 迷宫预置，不随机生成 | 解谜和追逐需要精心设计的路线；也符合"所见即所得" |
 | 鬼在首个火把点燃时出现 | 开局留出安全的教学阶段 |
 | 鬼的声音穿墙，威胁度按水平直线距离计算 | 玩家能在看见它之前感觉到它在附近，提前获得反应时间 |
@@ -532,6 +637,7 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 | （历史）把斜切投影的设置移至每次渲染前 | 原来在 LateUpdate 设置，接入 Cinemachine 后执行顺序不确定，可能被它覆盖；改为渲染前设置，谁改相机位置都不受影响 |
 | 全局排序轴（Graphics → Transparency Sort Axis）恢复默认 | 3D 遮挡靠深度，不再依赖按 Y 排序；恢复后 Shaft 回到原始设置 |
 | M5.5 迁移到 Y 朝上与 3D 物理 | Unity 编辑器与引擎工具按 Y 朝上设计。挡光、挡视线和挡移动共用墙块。玩家与鬼锁定 Y 轴，玩法仍在平面上 |
+| 走到未开的出口时每次都提示进度，不限一次 | 提示只在进入出口区域时触发，不会刷屏；每次都告诉玩家还差几个火把，否则第二次走到时像门没反应 |
 | 射线高度从碰撞体读取，水平距离统一用 `Planar`，两种结局共用 `EndRound` | 同一个设定只存一份，改碰撞体时射线自动跟着变 |
 
 ---
@@ -555,6 +661,7 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
 - **鬼的后续表现**：发缝中单眼红光、被抓推镜。
 
 - **改迷宫**：Tile Palette 选 `Maze_Palette`，Active Tilemap 选 **Walls**，刷 / 擦 Wall。墙块在编辑模式下也会生成；地面面片和探索记忆的范围要覆盖整张地图（地面面片按地图大小摆，探索记忆自动取 Walls 的范围）。
+- **改火把数量**：同步修改开始面板和暂停面板目标文字里的数字。
 - **Scene 视图**：看光照效果时打开 Scene 工具栏的光照开关，最终镜头构图在 Game 视图核对。
 - **主角被墙遮挡**：延后做。主角站在东西向走廊最南一行时，南墙在画面上会盖住约 1.2 格，几乎只露出耳朵。计划用 URP Renderer Feature「Render Objects」给主角所在的层（新建 `Player` 层）在被遮挡处画半透明剪影（深度测试 Greater），不写代码；鬼怪不加剪影（被墙挡住看不到鬼是恐怖感来源）。
 - **镜头边界**：延后做（只影响走到地图边缘时能看到外面，不影响玩法）。`com.unity.cinemachine` 3.1.5 已装好但还没使用；到时用 Cinemachine Camera + Position Composer + Cinemachine Confiner 3D，边界盒按地图范围摆，并删掉 `CameraFollow`。
@@ -565,3 +672,43 @@ MazeHUD（Canvas + CanvasScaler + GraphicRaycaster + MazeFlowPanels + MazeTorchH
   - 探索记忆用的 Decal 需要多一遍深度法线预渲染；若正式美术要给地面 / 墙做自定义材质，可改为在材质里直接读记忆贴图。
 - **直接改 YAML 换组件类型时**（如 2D 碰撞体换成 3D），新组件要用新的 fileID，不能沿用旧组件的。场景里的 prefab 实例按 fileID 对应组件，同一个 ID 换了类型会报 "Prefab mismatch"。
 - **Scene_02 的迷宫布局最早是脚本一次性生成的**，生成脚本没有保留；以后就以场景里的 Tilemap 为准。
+
+---
+
+## 9. 规划（未实现）
+
+本章是已经确定方向、还没实现的方案。实现时由 Claude 写成任务单；实现后，内容移到对应章节，并从这里删除。
+
+### 9.2 迷宫关卡设计
+
+#### 好玩的迷宫靠什么
+
+| 原则 | 做法 | 检查标准 |
+|---|---|---|
+| **整体可辨，局部迷惑** | 地图分 3～4 个区域，每个区域有一个独特地标（大厅、形状特别的房间、装饰、火把）；区域内部的通道和路口刻意做得相似 | 在任何位置走 2～3 个路口内，能看到一个认得出的东西 |
+| **岔路要有意义** | 以 T 型路口为主（二选一），十字路口少用（三选一太难记，也让方向变得无所谓）；两个路口之间隔 2～4 个通道节点 | 路口占通道节点的 25%～35%；十字路口 ≤ 3 个 |
+| **死胡同分轻重** | ① 一眼见底的直死胡同：站在路口用眼睛光（14 格）就能看到尽头，玩家不必走进去，可以多放；② 拐弯的死胡同：看不到底，走进去才知道，必须有回报（火把、装饰线索），否则只是浪费时间 | 深度 ≤ 2 个节点；拐弯的死胡同 ≤ 2 个且都有回报；主路的拐角正前方不放死胡同入口（避免顺着走就走进去） |
+| **环路留给追逐** | 每个区域至少一个环路，让玩家能绕圈甩鬼；环路上每隔几格就拐弯，能切断视线 | 环路一圈 8～14 个节点；环路上的直线段 ≤ 8 格 |
+| **直线不能太长** | 鬼的视距是 10，直线通道太长时，玩家跑得再快也甩不掉视线 | 任何直线通道 ≤ 10～12 格，超过就加错位或柱子 |
+| **节奏：由近到远，最后一段逃亡** | 第 1 个火把离出生点近（鬼还没出现，是教学阶段）；其余火把分散在不同区域，彼此路径距离相近；最后点燃的那个大概率离出口较远，形成"带着加速的鬼跑向出口"的高潮 | 出生点到第 1 个火把 ≤ 15 格；任意两个火把之间的路径距离差不超过 1.5 倍 |
+| **用光引路** | 点燃的火把和出口的冷青光是远处可见的信标，帮玩家定位 | 出口光在出口附近的路口能被看到 |
+| **重复感是工具** | 相似的 T 路口、镜像的局部结构制造迷失感；但关键分岔附近要有可辨识的细节，避免玩家觉得"全靠运气" | — |
+
+#### 当前迷宫的情况
+
+用节点结构分析了现在的迷宫（§4.4 的地图）：
+
+| 指标 | 现状 | 评价 |
+|---|---|---|
+| 节点 | 72 个：43 个通道节点、19 个 T 路口、3 个十字路口、7 个死胡同 | 路口占比约 31%，合适 |
+| 死胡同 | 7 个，最深 2 节点 | 数量合适；但只有 1 个尽头放了火把（火把 1），其余 6 个没有回报 |
+| 最长直线 | 横向 20 格（y = 1～3 的底部走廊东段），纵向 23 格（x = 8 一列，穿过大厅 A） | 超过鬼的视距 10，在这些地方很难甩掉鬼 |
+| 地标 | 2 个大厅、5 个火把、出口房 | 偏少，中部和东部的通道看起来都一样，容易"不知道自己在哪" |
+
+#### 下一版的改进方向
+
+1. **截断长直线**：底部走廊和 x = 8 一列用错位或柱子切开，最长直线压到 10 格左右。
+2. **增加 2～3 个特别的房间**作为区域地标：例如带 4 根柱子的柱厅（也是绕柱甩鬼的好地方）、十字形小室、一段短而窄的通道。形状不同，不靠美术就能认出来。
+3. **给死胡同加回报**：没有回报、又看不到底的死胡同，改成一眼见底的直死胡同，或者打通成环路。
+4. **装饰作为地标**：等正式美术的装饰（骨堆、破棺、石像）到位后，每个区域放一个特别的，见 `Art.md` §4.3。
+5. **过程**：先在 ASCII 草图上改，按上面的检查标准逐条核对，再刷进 Tilemap；试玩时记录被抓的位置，被抓集中的地方说明那里太难甩掉。

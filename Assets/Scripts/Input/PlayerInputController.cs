@@ -14,6 +14,9 @@ public class PlayerInputController : MonoBehaviour
     [Tooltip("交互（按住）")]
     [SerializeField] private InputAction interact = CreateDefaultInteract();
 
+    public InputAction MoveAction => move;
+    public InputAction SprintAction => sprint;
+    public InputAction InteractAction => interact;
     public bool InteractHeld => isActiveAndEnabled && interact.IsPressed();
 
     /// <summary>由需要原地读条的玩法组件设置，谁设置谁负责清掉。</summary>

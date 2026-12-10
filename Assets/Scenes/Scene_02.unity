@@ -3802,6 +3802,18 @@ PrefabInstance:
       propertyPath: cam
       value:
       objectReference: {fileID: 500000013}
+    - target: {fileID: 7200000000000001220, guid: 7c1e3a5b9d2f4e6a8b0c2d4e6f8a1b11, type: 3}
+      propertyPath: game
+      value:
+      objectReference: {fileID: 500000083}
+    - target: {fileID: 7200000000000001220, guid: 7c1e3a5b9d2f4e6a8b0c2d4e6f8a1b11, type: 3}
+      propertyPath: player
+      value:
+      objectReference: {fileID: 2200000000171271523}
+    - target: {fileID: 7200000000000001220, guid: 7c1e3a5b9d2f4e6a8b0c2d4e6f8a1b11, type: 3}
+      propertyPath: ghost
+      value:
+      objectReference: {fileID: 500002011}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

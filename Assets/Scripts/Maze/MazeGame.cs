@@ -36,6 +36,8 @@ public class MazeGame : MonoBehaviour
     private float caughtRemaining;
 
     public State Current { get; private set; } = State.Ready;
+    public InputAction PauseAction => pause;
+    public InputAction RestartAction => restart;
     public float CaughtDuration => caughtDuration;
     /// <summary>本局用时（秒），只在进行中累计。</summary>
     public float ElapsedTime { get; private set; }

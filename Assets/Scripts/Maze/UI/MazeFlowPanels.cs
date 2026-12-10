@@ -11,6 +11,8 @@ public class MazeFlowPanels : MonoBehaviour
 
     [Header("开始提示")]
     [SerializeField] private GameObject startPanel;
+    [SerializeField] private Text startHint;
+    [SerializeField, Min(0.01f)] private float startHintPeriod = 1.6f;
     [SerializeField] private Text startBestText;
 
     [Header("暂停")]
@@ -53,6 +55,16 @@ public class MazeFlowPanels : MonoBehaviour
     private void OnDisable()
     {
         game.StateChanged -= Refresh;
+    }
+
+    private void Update()
+    {
+        if (game.Current != MazeGame.State.Ready) return;
+
+        float phase = Time.unscaledTime / startHintPeriod * (2f * Mathf.PI);
+        Color color = startHint.color;
+        color.a = Mathf.Lerp(0.45f, 1f, 0.5f + 0.5f * Mathf.Sin(phase));
+        startHint.color = color;
     }
 
     private void Refresh()
