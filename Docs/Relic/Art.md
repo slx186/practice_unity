@@ -1,0 +1,174 @@
+# 文物修复 · 美术与音效
+
+> 状态：**原型阶段**。器物用现成模型，场景是白模（纯色方块、圆柱），清洁关有占位刷擦声。基础版美术在 R1.7 做（`Gameplay.md` §9.3）。
+> 分工：美术方向、规格和提示词由 Claude 定；出图用 GPT（提示词见 §6），建模、处理和接入由 Codex 照任务单做。
+
+## 1. 现状
+
+| 内容 | 状态 | 资源 |
+|---|---|---|
+| 青铜簋 | 已接入，用于清洁关 | `Assets/Art/Relic/Models/Relics/RelicBronzeGui.fbx` + 3 张基础贴图 |
+| 青瓷瓶（8 块碎片） | 已接入，用于拼接关 | `Assets/Art/Relic/Models/Relics/RelicCeladonVase_Shard00–07.fbx` + 3 张基础贴图 |
+| 碎片断面 | 纯色素胎色 | `RelicShardEdge.mat` |
+| 工作台、转台、托盘毡垫 | 白模纯色 | `RelicWorkbench.mat`、`RelicTurntable.mat`、`RelicFelt.mat` |
+| 脏迹 | 青铜簋使用泥垢 / 浮尘双层贴图（§5.1） | `Assets/Art/Relic/Textures/Relics/RelicBronzeGui_Dirt.png` |
+| 照明 | 两盏方向光 + 单色环境光，偏暗，没有阴影和反射 | Scene_03 |
+| 界面 | 纯色底 + 默认字体 | `RelicHUD.prefab` |
+| 音效 | 清洁关循环刷擦声（占位） | `Assets/Audio/Relic/RelicScrub.wav` |
+
+## 2. 视觉方向
+
+**一句话**：安静、明亮的文保修复室，视线集中在工作台上，器物是画面里最清楚、最有质感的东西。
+
+| 原则 | 说明 |
+|---|---|
+| 主体最亮最清楚 | 器物处在台灯光的中心；背景低饱和、虚化、偏暗，不抢视线 |
+| 冷暖对比 | 台灯暖白（约 4000 K）照主体；窗外日光偏冷，只在背景和器物边缘出现 |
+| 写实但柔和 | 材质写实（木纹、毛毡、青铜、青釉），光线柔和，不追求照片级细节 |
+| 能看清"问题" | 脏迹、裂缝、缺口和器物本色要有明显反差，玩法可读性优先于氛围 |
+| 资产从简 | 能用 2D 就用 2D（背景、台面纹理、界面、图标），只有会转动、要从多角度看的东西才建 3D |
+
+**色板（基础版）**
+
+| 部分 | 颜色 |
+|---|---|
+| 木台面 | 浅胡桃色 `#8A6A4A` |
+| 修复垫 | 灰绿色 `#5F7466`，刻度线浅米色 |
+| 转台毛毡 | 深灰绿 `#2F3A33` |
+| 背景墙 | 暖米白 `#CFC6B5`（虚化压暗后约 `#6E665A`） |
+| 界面 | 宣纸米黄 `#EDE3CC`，墨色文字 `#2B2520`，印章红点缀 `#A63A2B` |
+| 泥垢 | 土黄到褐色 `#9A7444` → `#5C4128` |
+| 浮尘 | 灰白 `#A49C8E` |
+
+## 3. 目录规划
+
+| 目录 | 放什么 | 命名 |
+|---|---|---|
+| `ArtSource/Relic/Concept/` | 概念图、氛围图（GPT 原图） | `concept_<内容>_01.png` |
+| `ArtSource/Relic/Raw/` | 2D 素材的 GPT 原图（未处理） | `<资产名>_01.png` |
+| `ArtSource/Relic/Preview/` | Blender 预览渲染（脏迹分布、模型检查） | `<资产名>_<视角>.png` |
+| `Assets/Art/Relic/Models/Relics/` | 器物 FBX | `Relic<器物>.fbx`、`Relic<器物>_ShardNN.fbx` |
+| `Assets/Art/Relic/Models/Props/` | 场景道具 FBX（转台等） | `RelicProp<名称>.fbx` |
+| `Assets/Art/Relic/Textures/Relics/` | 器物贴图 | `Relic<器物>_<Albedo / ORM / Normal / Dirt>.png` |
+| `Assets/Art/Relic/Textures/Props/` | 道具与场景贴图 | `RelicProp<名称>_<类型>.png` |
+| `Assets/Art/Relic/Textures/Environment/` | HDRI、背景图 | `RelicEnv<名称>.<hdr / png>` |
+| `Assets/Art/Relic/Materials/` | 材质 | 与资产同名 |
+| `Assets/Art/Relic/Shaders/` | Shader | `Relic<用途>.shader` |
+| `Assets/Art/Relic/UI/` | 界面贴图、工具图标 | `RelicUI<名称>.png` |
+| `Assets/Art/Relic/Fonts/` | 字体及许可证文本 | 原文件名 |
+| `Assets/Audio/Relic/` | 音效 | `Relic<名称>.wav` |
+
+## 4. 模型来源与处理
+
+源文件在仓库外：`D:\02 Work\Business\Museum_3D\`（`02_青铜簋`、`03_青瓷瓶` 的 `model/*_final.blend`，约 9 万面、4K 贴图，封闭网格）。玉琮（`01_玉琮`）暂未使用。
+
+处理在 Blender 5.0 后台完成，脚本用完已删除，参数记在这里：
+
+| 步骤 | 青铜簋 | 青瓷瓶 |
+|---|---|---|
+| 缩放到真实尺寸 | 口径 0.28 m（高 0.20 m） | 高 0.36 m（腹径 0.18 m） |
+| 原点 | 底面中心 | 底面中心 |
+| 切碎 | — | 8 个种子点的 Voronoi 凸胞与瓶身做布尔相交（Exact）：底座 1 块 (0, 0, 0)；腹部 3 块，半径 0.10 m、高 0.13 m、方位 30° / 150° / 270°；肩部 3 块，半径 0.09 m、高 0.21 m、方位 90° / 210° / 330°；瓶颈连口 1 块 (0, 0, 0.34)。断面用材质 `RelicShardEdge` |
+| 导出 | FBX，前 -Z 上 Y，Apply Transform，单位米 | 每块单独一个 FBX，都留在原点（拼好的位置） |
+| 贴图 | 4K 缩到 2048：`_Albedo`（sRGB）、`_ORM`（线性，G = 粗糙度，B = 金属度）、`_Normal`（法线贴图） | 同左 |
+
+Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCollider）、Remapped Materials 指向 `Assets/Art/Relic/Materials/` 下的同名材质。
+
+材质全部用 `Relic/RelicLit`（见 `Gameplay.md` §4.1）。器物材质读三张贴图，场景物件只用颜色 + 粗糙度倍数，金属度倍数 0。
+
+## 5. 资产清单
+
+### 5.1 R1.5 清洁玩法重做
+
+| 资产 | 形式 | 制作 | 规格 |
+|---|---|---|---|
+| 青铜簋脏迹贴图 `RelicBronzeGui_Dirt.png` | 贴图 | Blender 5.0 后台读取 FBX 第一套 UV 和模型表面，按三角形重心坐标写入贴图 | 2048²，8 bit RGB，线性，R = 泥垢厚度，G = 浮尘厚度，B = 0。UV 岛外扩 16 px。Unity 使用双线性、Clamp、关闭 Mip Maps 和 sRGB，PC 使用 BC7 |
+| 刷擦声 `RelicScrub.wav` | 音效 | Codex 合成占位音 | 2 秒，循环带通噪声（约 1–4 kHz），叠加 15 Hz 和 17 Hz 的振幅起伏；单声道 44.1 kHz / 16 bit PCM，峰值 −3 dB |
+| 刷屑颗粒 | 粒子 | Unity Billboard，使用 URP 的 `ParticlesUnlit.mat` 和发射颜色 | 泥垢 `#7A5A36`，浮尘 `#B0A898`；粒径 2–5 mm，存活 0.6–1 秒，受重力和世界碰撞影响，末端尺寸缩至 60% |
+
+**青铜簋脏迹生成参数**
+
+高度占比 `h` 从底面 0 到口沿 1，`nz` 为表面法线朝上的分量。以 Blender −Y 侧为埋土侧。物体空间三维噪声的尺度和种子为 10 cm / 71、5 cm / 113、2.8 cm / 31、浮尘 10.5 cm / 211。
+
+| 区域 | 参数 |
+|---|---|
+| 纹饰凹槽 | 本体 AO 半径 1 cm，每顶点取 48 条余弦半球射线，沿法线偏移 0.17 mm，遮挡按距离衰减。凹陷程度平滑阈值 0.010–0.073。用 10 cm 噪声叠加 −Y 方向偏置（最大 ±0.19）选簇，阈值 0.528–0.655，`nz = 0.29–0.40` 渐隐 |
+| 下腹到圈足 | 两块偏 −Y，一块较小的偏 +Y。中心方位角 −132°、−32°、107°，从 Blender +X 朝 +Y 计，弧长半宽由下向上分别从 6.8 缩至 4.9 cm、5.5 缩至 4.4 cm、4.1 缩至 2.4 cm。上缘基准高 11.7 / 10.7 / 7.4 cm，侧缘过渡 1.5 cm、上缘 1.8 cm，均受 10 cm 和 5 cm 噪声扰动。前两块局部延伸至低处纹饰，按 AO 0.015–0.14 在凸起处减薄 |
+| 碗内底 | 向上可从碗口看到，`h < 0.40`、`nz > 0.30`。主片中心 (−0.6, −1.0) cm，基准半径 7.7 cm，以 5 cm 噪声径向扰动 ±1.5 cm，边缘渐变 1.2 cm。主片内部厚度 0.5–1.0，厚区偏向 (−3.5, −2.8) cm，叠加 5 cm 和 2.8 cm 噪声。主片沿用通过分布验收的底图，旧泥点区域在极坐标下插值过渡。种子 642 从 3–6 个中抽取 3 个泥点，中心依次为 (2.1, 8.6)、(−8.7, 3.6)、(9.2, 1.4) cm，直径 1.0、1.8、1.5 cm，厚度 0.48、0.69、0.89。轮廓各自旋转并调整长宽比，用尺度为半径 75% 的空间噪声（种子 603–605）扰动 |
+| 浮尘与底面 | 浮尘从 `nz = 0.40–0.423` 渐入。口沿层在 `h = 0.915–0.950`、半径 10.2–11.2 cm 渐入，弧段中心 −20° / 143°，半宽 85° / 17°；边缘距离叠加尺度 3.6 cm（种子 481）和 1.6 cm（种子 512）的平滑空间噪声，跨 1.6 cm 渐变。厚度也由这两组噪声调制。其余表面保留底图浮尘，泥垢处不叠浮尘。两层在 `nz < -0.30` 时均为零 |
+
+预览中泥色按厚度在 `#B08850` 到 `#5C4128` 之间插值，不透明度 0.35–1，边缘渐隐。浮尘色 `#A49C8E`，不透明度 0.45。四个视角和通道图存于 `ArtSource/Relic/Preview/`，定稿预览的文件名均带 `_v3`。
+
+在 1,178,242 个模型 UV 表面像素上统计，泥垢 > 0.2 占 **18.46%**，浮尘 > 0.2 占 **10.68%**，两层均 < 0.05 占 **68.39%**。外壁有 3 块埋土，碗内底有 1 片积土和 3 个不同形状的散落泥点。外壁凹槽泥垢保留约 39% 覆盖。以 `h > 0.955`、`nz > 0.55`、半径 > 10.6 cm 的口沿顶面计，浮尘覆盖 **58.76%**。
+
+### 5.2 R1.7 场景美术基础版
+
+| 资产 | 形式 | 制作 | 规格 |
+|---|---|---|---|
+| 风格概念图 | 2D 参考 | GPT（§6.1） | 16:9，只用来定调，不进游戏 |
+| 修复室后景 `RelicEnvBackdrop.png` | 2D | GPT（§6.2） | 2560 × 1440，接入时在 Unity 里放在工作台后方约 1.5 m 的面片上，略虚化 |
+| 木台面纹理 `RelicPropWood_Albedo.png` | 2D | GPT（§6.3） | 1024²，四方连续 |
+| 修复垫 `RelicPropMat_Albedo.png` | 2D | GPT（§6.4） | 2048 × 1024，铺在台面上 0.9 × 0.45 m 的面片 |
+| 转台 `RelicPropTurntable.fbx` | 3D | Codex 在 Blender 里建 | 圆形金属底座（高 2 cm）+ 毛毡转盘（厚 1 cm），直径 36 cm，原点在底面中心；低于 2000 面 |
+| 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | 从 Poly Haven 下载（CC0），选室内摄影棚类 | 1K |
+| 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5） | 1024 × 512，九宫格，边距 64 px |
+| 中文字体 | 字体 | 下载霞鹜文楷（OFL 许可），连同许可证放进 `Fonts/` | — |
+| 软毛刷光标 `RelicUIToolBrush.png` | 2D | GPT（§6.6） | 256²，透明底，刷头在左上角（热点） |
+
+台灯不建模：只放一盏画面外的聚光灯。工具的 3D 模型等 R2 有多种工具时再做。
+
+## 6. 出图提示词（GPT）
+
+通用要求：每张图单独一个对话；先检查比例、透视、有没有文字和水印，合格后再处理。原图存 `ArtSource/Relic/Concept/` 或 `Raw/`。
+
+### 6.1 风格概念图
+
+```text
+Wide 16:9 concept art for a calm, realistic restoration game. First-person view of a conservator seated at a workbench in a modern Chinese museum conservation lab. Center of frame: an ancient Chinese bronze gui vessel with green-brown patina sits on a small round felt turntable, partly covered in patches of yellow-brown excavation soil. On the light walnut wooden tabletop: a gray-green self-healing restoration mat with faint measuring grid, a neat tray of fine tools (soft brushes, bamboo picks, scalpels, cotton swabs). A warm white articulated desk lamp just outside the frame lights the vessel from upper right, soft shadows. Background softly out of focus: wooden specimen cabinets, labeled storage boxes, a tall window with cool diffused daylight. Quiet, focused, clean, slightly warm mood. Muted desaturated background, the vessel is the brightest and sharpest element. Realistic but soft painterly rendering, no people, no hands, no text, no watermark.
+```
+
+### 6.2 修复室后景
+
+```text
+Wide 16:9 background plate, 2560x1440, for a game. The back wall of a quiet Chinese museum conservation lab, seen from a seated eye level, slightly out of focus as if behind a workbench. Wooden specimen cabinets with small drawers, open shelves with labeled cardboard archive boxes and wrapped objects, a tall window on the right with cool soft daylight and a sheer curtain, warm beige plaster walls. No table or objects in the foreground, the lower 20% of the image is a plain dark wall base. Calm, uncluttered, low saturation, soft lighting, realistic. No people, no text, no readable labels, no watermark.
+```
+
+### 6.3 木台面纹理
+
+```text
+Seamless tileable texture, square, top-down orthographic view of a light walnut wooden workbench surface. Fine straight grain running horizontally, subtle wear, a few faint tool marks, matte finish. Even flat lighting, no shadows, no highlights, no perspective, no objects. Color around #8A6A4A. Must tile seamlessly on all four edges.
+```
+
+### 6.4 修复垫
+
+```text
+Top-down orthographic texture, 2:1 aspect, of a gray-green self-healing cutting mat used in conservation labs. Fine light beige grid lines every 1 cm, slightly thicker lines every 5 cm, a ruler scale along the top and left edges with only numbers (no words), subtle scratches and a few faint stains. Matte surface, even flat lighting, no shadows, no perspective, no objects on it. Main color around #5F7466.
+```
+
+### 6.5 界面面板
+
+```text
+A rectangular UI panel texture, 2:1 aspect, made of aged Chinese xuan paper: warm cream color around #EDE3CC with subtle fiber texture and slightly darker, softly irregular edges, a thin dark ink border line inset from the edge. Flat front view, even lighting, no shadow, no text, no seal, no decoration in the center so it can be stretched as a 9-slice panel. Transparent background outside the paper.
+```
+
+### 6.6 软毛刷光标
+
+```text
+A single game cursor icon, square, transparent background: a small conservator's soft-bristle brush with a round wooden handle, drawn at a 45-degree diagonal with the bristle tip at the top-left corner and the handle going to the bottom-right. Clean semi-realistic illustration, soft shading, thin dark outline so it reads on both light and dark backgrounds. No text, no shadow on the ground, nothing else in the image.
+```
+
+## 7. 定稿记录
+
+| 日期 | 素材 | 定稿 |
+|---|---|---|
+| 2026-12-12 | 青铜簋脏迹 | `RelicBronzeGui_Dirt.png`，分布及生成规格见 §5.1，定稿预览为 `_v3` |
+
+## 修改日志
+
+| 日期 | 内容 |
+|---|---|
+| 2026-12-12 | 新建：接入青铜簋和青瓷瓶（切成 8 块），场景白模 |
+| 2026-12-12 | 加视觉方向、色板、目录规划、R1.5 / R1.7 资产清单和出图提示词 |
+| 2026-12-12 | 器物模型和贴图归入 `Relics/` 子目录。生成青铜簋脏迹贴图与预览，等待分布验收 |
+| 2026-12-12 | 青铜簋脏迹 v2 改为偏一侧成簇，重做埋土块、碗内积土及口沿浮尘，等待分布验收 |
+| 2026-12-12 | 定稿青铜簋脏迹，调整碗内泥点轮廓和口沿浮尘渐变；接入双层脏迹、刷屑和循环占位音 |
