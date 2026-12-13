@@ -1,6 +1,6 @@
 # 文物修复 · 美术与音效
 
-> 状态：**原型阶段**。器物用现成模型，场景是白模（纯色方块、圆柱），清洁关使用随刷速变化的轻柔摩挲声。基础版美术在 R1.7 做（`Gameplay.md` §9.3）。
+> 状态：**原型阶段**。器物用现成模型，修复台已接入暖白台灯、木纹台面、网格修复垫和环形软垫，清洁关使用随刷速变化的轻柔摩挲声。基础版美术在 R1.7 做（`Gameplay.md` §9.3）。
 > 分工：美术方向、规格和提示词由 Claude 定；出图用 GPT（提示词见 §6），建模、处理和接入由 Codex 照任务单做。
 
 ## 1. 现状
@@ -10,9 +10,11 @@
 | 青铜簋 | 已接入，用于清洁关 | `Assets/Art/Relic/Models/Relics/RelicBronzeGui.fbx` + 3 张基础贴图 |
 | 青瓷瓶（8 块碎片） | 已接入，用于拼接关 | `Assets/Art/Relic/Models/Relics/RelicCeladonVase_Shard00–07.fbx` + 3 张基础贴图 |
 | 碎片断面 | 纯色素胎色 | `RelicShardEdge.mat` |
-| 工作台、软垫、托盘毡垫 | 白模纯色 | `RelicWorkbench.mat`、`RelicCushion.mat`、`RelicFelt.mat` |
+| 工作台 | 横向木纹台面，近处铺网格修复垫，远处渐入暖暗色 | `RelicWorkbench.mat`、`RelicPropMat.mat` |
+| 软垫 | 带几何缝线的本白棉布环形软垫，拼接关缩放为 0.75 倍 | `RelicPropCushion.fbx`、`RelicCushion.mat` |
+| 托盘毡垫 | 拼接关两片暖灰毛毡托盘 | `RelicFelt.mat` |
 | 脏迹 | 青铜簋使用泥垢 / 浮尘双层贴图（§5.1） | `Assets/Art/Relic/Textures/Relics/RelicBronzeGui_Dirt.png` |
-| 照明 | 两盏方向光 + 单色环境光，偏暗，没有阴影和反射 | Scene_03 |
+| 照明 | 暖白台灯软阴影、冷色轮廓光、镜头补光、三色环境光和摄影棚 HDRI 反射，启用 Neutral 色调映射与轻暗角 | `Scene_03`、`Relic_VolumeProfile.asset`、`RelicEnvStudio.hdr` |
 | 界面 | 纯色底 + 默认字体 | `RelicHUD.prefab` |
 | 音效 | 清洁关单层循环摩挲声，音量随刷速变化 | `Assets/Audio/Relic/RelicScrub.wav` |
 
@@ -34,7 +36,8 @@
 |---|---|
 | 木台面 | 浅胡桃色 `#8A6A4A` |
 | 修复垫 | 灰绿色 `#5F7466`，刻度线浅米色 |
-| 软垫绒布 | 深灰绿 `#2F3A33` |
+| 软垫棉布 | 本白 `#8F846F` |
+| 托盘毛毡 | 暖灰 `#4B4741` |
 | 背景墙 | 暖米白 `#CFC6B5`（虚化压暗后约 `#6E665A`） |
 | 界面 | 宣纸米黄 `#EDE3CC`，墨色文字 `#2B2520`，印章红点缀 `#A63A2B` |
 | 泥垢 | 土黄到褐色 `#9A7444` → `#5C4128` |
@@ -107,14 +110,14 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 |---|---|---|---|
 | 风格概念图 | 2D 参考 | GPT（§6.1） | 16:9，只用来定调，不进游戏 |
 | 修复室后景 `RelicEnvBackdrop.png` | 2D | GPT（§6.2） | **暂缓**：当前镜头俯视，画面里看不到工作台后方，等镜头能看到墙时再做。规格：2560 × 1440，放在工作台后方约 1.5 m 的面片上，略虚化 |
-| 木台面纹理 `RelicPropWood_Albedo.png` | 2D | GPT（§6.3） | 1024²，四方连续 |
-| 修复垫 `RelicPropMat_Albedo.png` | 2D | GPT（§6.4） | 2048 × 1024，铺在台面上 0.9 × 0.45 m 的面片 |
-| 环形软垫 `RelicPropCushion.fbx` | 3D | Codex 在 Blender 里建 | 扁圆环（沙袋圈），外径 22 cm、内径 10 cm、高 4 cm，深灰绿绒布材质，原点在底面中心；低于 3000 面。拼接关可用同一模型缩小 |
+| 木台面纹理 `RelicPropWood_Albedo.png` | 2D | **已接入**，GPT（§6.3） | 1024²，四方连续，补齐第六道板缝，平均色 `#8A6A4A` |
+| 修复垫 `RelicPropMat_Albedo.png` | 2D | **已接入**，GPT（§6.4） | 2048 × 1024，底色 `#5F7466`，40 列网格；铺在台面上 0.9 × 0.45 m 的面片 |
+| 环形软垫 `RelicPropCushion.fbx` | 3D | **已接入**，Blender 5.0 | 外径 22 cm、内径 10 cm、高 4 cm，底面中心原点，2816 三角面；拼接关 0.75 倍 |
 | 泥土 PBR 贴图 `RelicMud_Albedo / _Normal / _Height.png` | 贴图 | 从 Poly Haven 下载（CC0），选干裂泥土 / 干土类 | 1K–2K，四方连续；在 `RelicLit` 里按物体空间三面投影使用 |
 | 浮尘颗粒 `RelicDust_Grain.png` | 贴图 | 程序生成（噪点） | 512²，四方连续，灰度 |
 | 刷子圆环 | 贴图 | 程序生成 | 256²，透明底细圆环，贴在器物表面显示刷子大小 |
 | 碎屑颗粒 `RelicDebris_Mud.png` / `RelicDebris_Dust.png` | 贴图 | 程序生成 | 各 128²，透明底：泥块是几块不规则小土块的图集，浮尘是柔和的烟团 |
-| 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | 从 Poly Haven 下载（CC0），选室内摄影棚类 | 1K |
+| 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | **已接入**，Poly Haven Studio Small 08（CC0） | 1K 经纬图，Unity 导入为 Cubemap |
 | 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5） | 1024 × 512，九宫格，边距 64 px |
 | 中文字体 | 字体 | 下载霞鹜文楷（OFL 许可），连同许可证放进 `Fonts/` | — |
 | 软毛刷光标 `RelicUIToolBrush.png` | 2D | GPT（§6.6） | 256²，透明底，刷头在左上角（热点） |
@@ -166,6 +169,11 @@ A single game cursor icon, square, transparent background: a small conservator's
 | 日期 | 素材 | 定稿 |
 |---|---|---|
 | 2026-12-12 | 青铜簋脏迹 | `RelicBronzeGui_Dirt.png`，分布及生成规格见 §5.1，定稿预览为 `_v3` |
+| 2026-12-13 | 环境反射 | `RelicEnvStudio.hdr`，Studio Small 08，Sergej Majboroda，1K HDR（CC0）。[Poly Haven](https://polyhaven.com/a/studio_small_08) |
+| 2026-12-13 | 木台面 | 原图 `RelicPropWood_01.png`，错位叠加横向边缘并融合，补齐循环板缝后校色。粗糙度倍数 0.85，远处用暖色线性雾压暗 |
+| 2026-12-13 | 修复垫 | 原图 `RelicPropMat_01.png`，保留 2:1 构图和网格，校色后重采样 |
+| 2026-12-13 | 环形软垫 | `RelicPropCushion.fbx`，缝线凹痕与局部鼓起由网格造型，配本白棉布 `#8F846F` |
+| 2026-12-13 | 托盘毛毡 | `RelicFelt.mat`，暖灰 `#4B4741`，粗糙度倍数 1 |
 
 ## 修改日志
 
@@ -180,3 +188,5 @@ A single game cursor icon, square, transparent background: a small conservator's
 | 2026-12-13 | 合成三层刷擦循环素材，导出 12 秒试听样带 |
 | 2026-12-13 | 根据试听改用单层布朗噪声摩挲声，覆盖 `RelicScrub.wav`，接入刷速音量，清理三层素材与样带 |
 | 2026-12-13 | R1.7 拆成 a / b / c 三步；后景图暂缓（镜头俯视看不到墙）；木台面、修复垫提示词改为不出文字和数字、避免明显重复特征 |
+| 2026-12-13 | 接入聚光台灯、三色环境光、摄影棚反射与后处理，换用环形软垫并接入木纹台面和网格修复垫 |
+| 2026-12-13 | 提高台面粗糙度并用暖色线性雾压暗远处台面，软垫改为本白棉布，托盘改为暖灰毛毡 |

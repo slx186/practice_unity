@@ -1,7 +1,7 @@
 # 文物修复 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_03.unity`　引擎：Unity 6000.3（URP、3D 物理、Input System）　平台：PC（鼠标 + 键盘），基准分辨率 1920 × 1080
-> 状态：**R1–R1.6c 完成**（基础机制、清洁重做、自由检视、刷擦音效、Cinemachine 镜头、左键捧起），R1.7a 光照与环境进行中。
+> 状态：**R1–R1.7a 完成**（基础机制、清洁重做、自由检视、刷擦音效、Cinemachine 镜头、左键捧起、光照与环境），下一步 R1.7b 污垢与刷子。
 > 分工：Claude 负责设计和任务单，Codex 照任务单制作素材和实现（见 `AGENTS.md`）。
 
 ## 文档地图
@@ -35,7 +35,7 @@
 | R1.6a | 刷擦音效：单层轻柔摩挲声，跟随刷速 | 完成 |
 | R1.6b | 镜头改用 Cinemachine（每关一台虚拟相机，编辑时可见）；检视参数共用配置资产；工程整理 | 完成 |
 | R1.6c | 左键点击器物即可捧起 | 完成 |
-| R1.7a | 光照与环境：台灯阴影、环境光与反射、后处理、木台面、修复垫、环形软垫 | 任务单已出（`Tasks/R1.7a_LightingAndEnvironment.md`） |
+| R1.7a | 光照与环境：台灯阴影、环境光与反射、后处理、木台面、修复垫、环形软垫 | 完成 |
 | R1.7b | 污垢与刷子的质感、碎屑 | 已定方案（§9.3、`Art.md`） |
 | R1.7c | 界面：宣纸面板、中文字体 | 已定方案（§9.3、`Art.md`） |
 | R2 | 清洁分层与工具：浮土 / 有害锈 / 包浆三层，不同工具去不同层，去掉不该去的扣"原真度" | 待设计 |
@@ -131,13 +131,17 @@ Shader（`Assets/Art/Relic/Shaders/`）：
 
 ```
 Main Camera            Camera + AudioListener + CinemachineBrain（Cut，Late Update）
-  CameraFill             与镜头同向的无阴影方向光（强度 0.35），推近也不会过曝
-Key Light / Rim Light  主光与冷色轮廓光（方向光）
-Workbench/Top          工作台面（Workbench 位于 z = 1.2；Top 为 Cube，顶面 y = 0，5 × 5 m，远边在画面外）
+  CameraFill             与镜头同向的无阴影方向光（强度 0.15）
+DeskLamp               画面外暖白聚光台灯，投射软阴影
+Rim Light              冷色方向轮廓光
+PostProcessVolume      全局 Volume，使用 Relic_VolumeProfile
+Workbench              工作台根节点（世界 z = 1.2）
+  Top                   木纹台面，5 × 5 m，顶面 y = 0
+  RestorationMat        0.9 × 0.45 m 网格修复垫，中心世界坐标 (0, 0.001, -0.1)
 Level1_BronzeGui_Clean   RelicCleanLevel
   Inspector              RelicInspector，位置 (0, 0, -0.175)
-    Cushion              占位圆柱垫
-    Pivot                放置时旋转中心高 0.12 m
+    Cushion              环形软垫，外径 22 cm、高 4 cm
+    Pivot                放置时旋转中心高 0.138 m
       RelicBronzeGui     prefab 实例，向下 0.10 m 落在垫子上
     HoldPoint            捧起点，本地 (0, 0.22, -0.2)，即世界 (0, 0.22, -0.375)：捧起时器物稍微移近镜头
   LevelCamera            CinemachineCamera，(0, 0.54, -1.08)，俯角 22°，FOV 32°（用户在编辑器中手调的取景）
@@ -146,8 +150,8 @@ Level1_BronzeGui_Clean   RelicCleanLevel
   ScrubAudio             2D 循环刷擦声，初始静音
 Level2_CeladonVase_Assembly   RelicAssemblyLevel（默认不激活）
   Inspector              RelicInspector，位置 (0, 0, 0.1)
-    Cushion              占位圆柱垫
-    Pivot                放置时旋转中心高 0.20 m
+    Cushion              环形软垫，等比缩放到 0.75，外径 16.5 cm、高 3 cm
+    Pivot                放置时旋转中心高 0.208 m
       RelicCeladonVase   prefab 实例，向下 0.18 m 落在垫子上
     HoldPoint            捧起点，世界位置 (0, 0.25, 0.1)
   LevelCamera            CinemachineCamera，(0, 0.66, -0.58)，俯角约 31.1°，看向 HoldPoint，FOV 40°
@@ -220,14 +224,21 @@ RelicHUD               prefab 实例
 
 | 想调什么 | 在哪里 | 字段 | 当前值 |
 |---|---|---|---|
-| 旋转中心 / 捧起点 | 各关 `Inspector` → `RelicInspector` | Pivot / Hold Point | 放置中心高 0.12 m / 0.20 m，捧起点高 0.21 m / 0.25 m（关一 / 关二） |
+| 旋转中心 / 捧起点 | 各关 `Inspector` → `RelicInspector` | Pivot / Hold Point | 放置中心高 0.138 m / 0.208 m，捧起点高 0.22 m / 0.25 m（关一 / 关二） |
 | 镜头机位 / 固定视野 / 裁剪面 | 各关 `LevelCamera` | Transform / Lens | FOV 关一 32°、关二 40°，Near 0.02 m、Far 20 m。初始机位下器物宽约占画面 1/3，垫子完整入画，不压左上说明面板。近看靠滚轮和 F |
 | 鼠标 / 按键转速 / 惯性 | `RelicInspectorSettings` 资产 | Degrees Per Screen Height / Key Rotate Speed / Inertia Time | 180°/屏高 / 120°/秒 / 0.15 秒 |
 | 捧起 / 放回 | 同上 | Lift Duration / Settle Duration | 0.25 / 0.5 秒 |
 | 转到面前 / 回正时长 | 同上 | Focus Duration / Reset Duration | 0.35 / 0.3 秒 |
 | 转到面前的距离 | 各关 `Inspector` → `RelicInspector` | Focus Distance | 关一 0.32 m、关二 0.5 m |
 | 滚轮推拉 | `RelicInspectorSettings` 资产 | Zoom In Fraction / Min Zoom Distance / Zoom Out Fraction | 0.2 / 0.1 m / 0.25 |
-| 主光 / 镜头补光 | `Key Light`、`Main Camera/CameraFill` → `Light` | Intensity | 1.1 / 0.35；补光为方向光，无阴影 |
+| 台灯 | `DeskLamp` → Transform / Light | Position / Rotation / Color / Intensity / Spot Angle / Range | 位置 (0.55, 0.95, -0.75)，对准 (0, 0.15, -0.1)，高度角 43.2°；暖白 (1, 0.93, 0.82)，强度 2.5，外 / 内角 70° / 35°，范围 3 m |
+| 台灯阴影 | `DeskLamp` → Light | Shadow Type / Resolution / Strength / Bias / Normal Bias | Soft Shadows / High / 0.85 / 0.02 / 0.15 |
+| 轮廓光与镜头补光 | `Rim Light`、`Main Camera/CameraFill` → Transform / Light | Position / Rotation / Intensity | 轮廓光在 (0, 1, 0)，Euler (25°, 150°, 0°)，强度 0.3；镜头补光在相机本地原点、与相机同向，强度 0.15 |
+| 后处理与抗锯齿 | `PostProcessVolume` → `Relic_VolumeProfile`、`Main Camera` | Tonemapping / Vignette / Color Adjustments / Anti-aliasing | Neutral；黑色暗角，强度 0.25、平滑度 0.5；曝光 0、对比度 5、饱和度 0；SMAA High |
+| 远处台面压暗 | Scene_03 → Lighting → Other Settings | Fog Mode / Color / Start / End | Linear，暖深棕 `#211B16`，1.5 m / 4.5 m |
+| 木台面 | `RelicWorkbench.mat` | Base Map / Tiling / Roughness / Metallic | 木纹沿 X，每 0.8 m 平铺一次，粗糙度 0.85，金属度 0 |
+| 修复垫 | `RelicPropMat.mat` | Base Map / Roughness / Metallic | 整张网格贴图，粗糙度 0.8，金属度 0 |
+| 软垫、托盘毛毡 | `RelicCushion.mat`、`RelicFelt.mat` | Base Color / Roughness / Metallic | 本白棉布 `#8F846F`、粗糙度 0.95；暖灰毛毡 `#4B4741`、粗糙度 1；金属度均为 0 |
 | 刷子大小 / 满力范围 | `Level1_BronzeGui_Clean` → `RelicCleanLevel` | Brush Radius / Brush Core | 0.025 m / 0.8 |
 | 刷除速度 | 同上 | Mud Rate / Dust Rate | 1.5 / 6 厚度单位每秒 |
 | 完成目标 / 连笔距离 | 同上 | Complete Ratio / Max Stroke Gap | 0.9 / 0.04 m |
@@ -273,6 +284,8 @@ RelicHUD               prefab 实例
 | 2026-12-13 | 三层刷擦方案在试听后改为单层摩挲声，音量随刷速变化 | 用户需要轻微、不打扰的反馈，三层合成的音色仍像噪声 |
 | 2026-12-13 | 每关用一台 `CinemachineCamera` 保存机位和 Lens | 编辑模式可直接预览取景，机位与 FOV 集中在同一个对象 |
 | 2026-12-13 | 两关检视共用 `RelicInspectorSettings` 资产 | 消除参数重复，调一次即可同步两关的检视手感 |
+| 2026-12-13 | 用暖白聚光台灯取代方向主光，配合三色环境光、摄影棚 HDRI 与后处理 | URP 的附加光能投软阴影，台灯的光圈把视线集中在器物上 |
+| 2026-12-13 | 提高木台面粗糙度，用暖色线性雾压暗远处台面 | 台面斜角反射摄影棚 HDRI 会发灰。压暗远处可把视线集中在台灯光圈内 |
 
 ---
 
@@ -281,9 +294,8 @@ RelicHUD               prefab 实例
 | 类型 | 内容 |
 |---|---|
 | 已知 | 碎片 04、07 各带两小块不相连的碎屑（兽耳和衔环被切开），跟随所属碎片一起移动 |
-| 已知 | 场景没有阴影：`PC_RPAsset` 关闭了主光阴影，不为本玩法改全局管线资产 |
-| 已知 | 环境光是单色，没有反射探针，金属感偏弱；R6 处理 |
-| 下一步 | R1.7a 光照与环境（任务单已出），之后 R1.7b 污垢与刷子、R1.7c 界面 |
+| 渲染 | `PC_RPAsset` 由附加光阴影渲染台灯投影。环境反射直接使用场景的 Custom HDRI，无需烘焙 |
+| 下一步 | R1.7b 污垢与刷子，之后 R1.7c 界面 |
 
 ---
 
@@ -297,13 +309,8 @@ RelicHUD               prefab 实例
 
 | 项 | 做法 |
 |---|---|
-| 主光 | 工作台上方画面外的一盏暖白聚光灯（模拟修复台灯），开阴影（管线支持附加光源阴影，不改全局设置） |
-| 环境光与反射 | 三色环境光（天空 / 地平 / 地面）提亮暗部；一张摄影棚 HDRI 作为反射，让金属和釉面有光泽 |
-| 后处理 | 色调映射、轻微暗角；SSAO 视性能再定 |
-| 工作台 | 浅色木台面 + 灰绿色修复垫（带刻度格） |
-| 背景 | 暂缓：当前镜头俯视看不到工作台后方，由台灯光圈和暗角让远处台面变暗；镜头能看到墙时再加修复室后景图 |
+| 背景 | 暂缓：当前镜头俯视看不到工作台后方，远处台面由暖色线性雾压暗；镜头能看到墙时再加修复室后景图 |
 | 界面 | 宣纸质感面板、开源中文字体 |
-| 软垫 | 替代转台：放圆底器物用的环形软垫（修复室常用的沙袋圈），器物开局和完成后放在上面 |
 | 泥垢质感 | 有厚度和颗粒：泥土 PBR 贴图（颜色、法线、高度）按物体空间三面投影，厚处有干裂纹、边缘略深；刷到半薄时留下渗进凹处的淡土色，而不是直接消失 |
 | 浮尘质感 | 细密颗粒感的薄灰 |
 | 刷子 | 去掉半透明球，改成贴在器物表面、随表面朝向的圆环，表示刷子大小；光标处显示软毛刷图标，刷动时轻微摆动 |
