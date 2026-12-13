@@ -16,7 +16,6 @@ public class RelicCleanLevel : RelicLevel
     [SerializeField, Range(0.5f, 1f)] private float completeRatio = 0.9f;
     [Tooltip("前后两帧落点超过这个距离（米）就不连成一笔")]
     [SerializeField, Min(0f)] private float maxStrokeGap = 0.04f;
-    [SerializeField, Min(0.1f)] private float maxRayDistance = 5f;
 
     [SerializeField] private ParticleSystem debris;
     [SerializeField, Min(0f)] private float mudDebrisPerUnit = 400f;
@@ -24,9 +23,12 @@ public class RelicCleanLevel : RelicLevel
     [SerializeField] private Color mudDebrisColor = new Color32(122, 90, 54, 255);
     [SerializeField] private Color dustDebrisColor = new Color32(176, 168, 152, 255);
     [SerializeField] private AudioSource scrubAudio;
-    [SerializeField, Range(0f, 1f)] private float scrubVolume = 0.8f;
-    [SerializeField, Min(0.001f)] private float scrubFade = 0.08f;
+    [SerializeField, Range(0f, 1f)] private float scrubVolume = 0.3f;
+    [SerializeField, Min(0.001f)] private float fullSpeed = 0.3f;
     [SerializeField, Min(0f)] private float minMoveSpeed = 0.02f;
+    [SerializeField, Min(0.001f)] private float speedSmoothing = 0.05f;
+    [SerializeField, Min(0.001f)] private float scrubAttack = 0.06f;
+    [SerializeField, Min(0.001f)] private float scrubRelease = 0.15f;
 
     [Tooltip("刷（按住）")]
     [SerializeField] private InputAction scrub = new InputAction("Scrub", InputActionType.Button, "<Mouse>/leftButton");
@@ -36,6 +38,7 @@ public class RelicCleanLevel : RelicLevel
     private Vector3 lastHit;
     private bool hasLastHit;
     private float debrisRemainder;
+    private float smoothedScrubSpeed;
 
     public override float Progress => Mathf.Clamp01(relic.RemovedRatio / completeRatio);
     public override string ProgressText => $"清理进度 {Mathf.FloorToInt(relic.RemovedRatio * 100f)}%（目标 {Mathf.RoundToInt(completeRatio * 100f)}%）";
@@ -51,6 +54,7 @@ public class RelicCleanLevel : RelicLevel
         scrub.Disable();
         point.Disable();
         brushCursor.gameObject.SetActive(false);
+        smoothedScrubSpeed = 0f;
         if (scrubAudio != null) scrubAudio.volume = 0f;
     }
 
@@ -75,7 +79,7 @@ public class RelicCleanLevel : RelicLevel
         Ray ray = ViewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
         RaycastHit hit = default;
         bool onRelic = !IsComplete && !overUI
-            && Physics.Raycast(ray, out hit, maxRayDistance)
+            && Physics.Raycast(ray, out hit, ViewCamera.farClipPlane)
             && relic.Owns(hit.collider);
 
         brushCursor.gameObject.SetActive(onRelic);
@@ -85,10 +89,13 @@ public class RelicCleanLevel : RelicLevel
             brushCursor.localScale = Vector3.one * (brushRadius * 2f);
         }
 
+        bool brushing = onRelic && scrub.IsPressed();
+        Inspector.Busy = brushing;
         float dt = Time.deltaTime;
-        if (!onRelic || !scrub.IsPressed() || dt <= 0f)
+        if (!brushing || dt <= 0f)
         {
             hasLastHit = false;
+            smoothedScrubSpeed = 0f;
             FadeAudio(0f, dt);
             return;
         }
@@ -103,9 +110,16 @@ public class RelicCleanLevel : RelicLevel
         relic.Paint(from, hit.point, ray.direction, brushRadius, brushCore, mudAmount, dustAmount);
         EmitDebris(hit, mudOut, dustOut);
 
-        float volume = scrubVolume * Mathf.Clamp01(mudOut / mudAmount + 0.5f * dustOut / dustAmount);
-        if (moveDistance < minMoveSpeed * dt) volume *= 0.3f;
-        FadeAudio(volume, dt);
+        if (!hasLastHit && scrubAudio != null && scrubAudio.clip != null)
+        {
+            scrubAudio.volume = 0f;
+            scrubAudio.timeSamples = Random.Range(0, scrubAudio.clip.samples);
+        }
+
+        float speedBlend = 1f - Mathf.Exp(-dt / speedSmoothing);
+        smoothedScrubSpeed = Mathf.Lerp(smoothedScrubSpeed, moveDistance / dt, speedBlend);
+        float speed01 = Mathf.InverseLerp(minMoveSpeed, fullSpeed, smoothedScrubSpeed);
+        FadeAudio(scrubVolume * speed01, dt);
 
         lastHit = hit.point;
         hasLastHit = true;
@@ -137,8 +151,10 @@ public class RelicCleanLevel : RelicLevel
 
     private void FadeAudio(float targetVolume, float dt)
     {
-        if (scrubAudio != null)
-            scrubAudio.volume = Mathf.MoveTowards(scrubAudio.volume, targetVolume, scrubVolume * dt / scrubFade);
+        if (scrubAudio == null) return;
+
+        float duration = targetVolume > scrubAudio.volume ? scrubAttack : scrubRelease;
+        scrubAudio.volume = Mathf.MoveTowards(scrubAudio.volume, targetVolume, scrubVolume * dt / duration);
     }
 }
 

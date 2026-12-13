@@ -1,6 +1,6 @@
 # 文物修复 · 美术与音效
 
-> 状态：**原型阶段**。器物用现成模型，场景是白模（纯色方块、圆柱），清洁关有占位刷擦声。基础版美术在 R1.7 做（`Gameplay.md` §9.3）。
+> 状态：**原型阶段**。器物用现成模型，场景是白模（纯色方块、圆柱），清洁关使用随刷速变化的轻柔摩挲声。基础版美术在 R1.7 做（`Gameplay.md` §9.3）。
 > 分工：美术方向、规格和提示词由 Claude 定；出图用 GPT（提示词见 §6），建模、处理和接入由 Codex 照任务单做。
 
 ## 1. 现状
@@ -10,11 +10,11 @@
 | 青铜簋 | 已接入，用于清洁关 | `Assets/Art/Relic/Models/Relics/RelicBronzeGui.fbx` + 3 张基础贴图 |
 | 青瓷瓶（8 块碎片） | 已接入，用于拼接关 | `Assets/Art/Relic/Models/Relics/RelicCeladonVase_Shard00–07.fbx` + 3 张基础贴图 |
 | 碎片断面 | 纯色素胎色 | `RelicShardEdge.mat` |
-| 工作台、转台、托盘毡垫 | 白模纯色 | `RelicWorkbench.mat`、`RelicTurntable.mat`、`RelicFelt.mat` |
+| 工作台、软垫、托盘毡垫 | 白模纯色 | `RelicWorkbench.mat`、`RelicCushion.mat`、`RelicFelt.mat` |
 | 脏迹 | 青铜簋使用泥垢 / 浮尘双层贴图（§5.1） | `Assets/Art/Relic/Textures/Relics/RelicBronzeGui_Dirt.png` |
 | 照明 | 两盏方向光 + 单色环境光，偏暗，没有阴影和反射 | Scene_03 |
 | 界面 | 纯色底 + 默认字体 | `RelicHUD.prefab` |
-| 音效 | 清洁关循环刷擦声（占位） | `Assets/Audio/Relic/RelicScrub.wav` |
+| 音效 | 清洁关单层循环摩挲声，音量随刷速变化 | `Assets/Audio/Relic/RelicScrub.wav` |
 
 ## 2. 视觉方向
 
@@ -34,7 +34,7 @@
 |---|---|
 | 木台面 | 浅胡桃色 `#8A6A4A` |
 | 修复垫 | 灰绿色 `#5F7466`，刻度线浅米色 |
-| 转台毛毡 | 深灰绿 `#2F3A33` |
+| 软垫绒布 | 深灰绿 `#2F3A33` |
 | 背景墙 | 暖米白 `#CFC6B5`（虚化压暗后约 `#6E665A`） |
 | 界面 | 宣纸米黄 `#EDE3CC`，墨色文字 `#2B2520`，印章红点缀 `#A63A2B` |
 | 泥垢 | 土黄到褐色 `#9A7444` → `#5C4128` |
@@ -48,11 +48,11 @@
 | `ArtSource/Relic/Raw/` | 2D 素材的 GPT 原图（未处理） | `<资产名>_01.png` |
 | `ArtSource/Relic/Preview/` | Blender 预览渲染（脏迹分布、模型检查） | `<资产名>_<视角>.png` |
 | `Assets/Art/Relic/Models/Relics/` | 器物 FBX | `Relic<器物>.fbx`、`Relic<器物>_ShardNN.fbx` |
-| `Assets/Art/Relic/Models/Props/` | 场景道具 FBX（转台等） | `RelicProp<名称>.fbx` |
+| `Assets/Art/Relic/Models/Props/` | 场景道具 FBX（软垫等） | `RelicProp<名称>.fbx` |
 | `Assets/Art/Relic/Textures/Relics/` | 器物贴图 | `Relic<器物>_<Albedo / ORM / Normal / Dirt>.png` |
 | `Assets/Art/Relic/Textures/Props/` | 道具与场景贴图 | `RelicProp<名称>_<类型>.png` |
 | `Assets/Art/Relic/Textures/Environment/` | HDRI、背景图 | `RelicEnv<名称>.<hdr / png>` |
-| `Assets/Art/Relic/Materials/` | 材质 | 与资产同名 |
+| `Assets/Art/Relic/Materials/` | 材质 | 软垫用 `RelicCushion.mat`，器物材质与资产同名 |
 | `Assets/Art/Relic/Shaders/` | Shader | `Relic<用途>.shader` |
 | `Assets/Art/Relic/UI/` | 界面贴图、工具图标 | `RelicUI<名称>.png` |
 | `Assets/Art/Relic/Fonts/` | 字体及许可证文本 | 原文件名 |
@@ -83,7 +83,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 资产 | 形式 | 制作 | 规格 |
 |---|---|---|---|
 | 青铜簋脏迹贴图 `RelicBronzeGui_Dirt.png` | 贴图 | Blender 5.0 后台读取 FBX 第一套 UV 和模型表面，按三角形重心坐标写入贴图 | 2048²，8 bit RGB，线性，R = 泥垢厚度，G = 浮尘厚度，B = 0。UV 岛外扩 16 px。Unity 使用双线性、Clamp、关闭 Mip Maps 和 sRGB，PC 使用 BC7 |
-| 刷擦声 `RelicScrub.wav` | 音效 | Codex 合成占位音 | 2 秒，循环带通噪声（约 1–4 kHz），叠加 15 Hz 和 17 Hz 的振幅起伏；单声道 44.1 kHz / 16 bit PCM，峰值 −3 dB |
+| 刷擦声 `RelicScrub.wav` | 音效 | NumPy / SciPy，固定种子 160611。对白噪声积分得到布朗噪声，串联二阶 Butterworth 高通 150 Hz 与低通 1.2 kHz，再用 0.5–2 Hz 平滑随机振幅调制，深度 ±15% | 生成 3.3 秒，最后 0.3 秒等功率交叉淡入开头，保留 3 秒循环。单声道 44.1 kHz / 16 bit PCM，RMS −24.00 dBFS，峰值 −12.32 dBFS |
 | 刷屑颗粒 | 粒子 | Unity Billboard，使用 URP 的 `ParticlesUnlit.mat` 和发射颜色 | 泥垢 `#7A5A36`，浮尘 `#B0A898`；粒径 2–5 mm，存活 0.6–1 秒，受重力和世界碰撞影响，末端尺寸缩至 60% |
 
 **青铜簋脏迹生成参数**
@@ -101,7 +101,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 
 在 1,178,242 个模型 UV 表面像素上统计，泥垢 > 0.2 占 **18.46%**，浮尘 > 0.2 占 **10.68%**，两层均 < 0.05 占 **68.39%**。外壁有 3 块埋土，碗内底有 1 片积土和 3 个不同形状的散落泥点。外壁凹槽泥垢保留约 39% 覆盖。以 `h > 0.955`、`nz > 0.55`、半径 > 10.6 cm 的口沿顶面计，浮尘覆盖 **58.76%**。
 
-### 5.2 R1.7 场景美术基础版
+### 5.2 R1.7 基础美术
 
 | 资产 | 形式 | 制作 | 规格 |
 |---|---|---|---|
@@ -109,13 +109,17 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 修复室后景 `RelicEnvBackdrop.png` | 2D | GPT（§6.2） | 2560 × 1440，接入时在 Unity 里放在工作台后方约 1.5 m 的面片上，略虚化 |
 | 木台面纹理 `RelicPropWood_Albedo.png` | 2D | GPT（§6.3） | 1024²，四方连续 |
 | 修复垫 `RelicPropMat_Albedo.png` | 2D | GPT（§6.4） | 2048 × 1024，铺在台面上 0.9 × 0.45 m 的面片 |
-| 转台 `RelicPropTurntable.fbx` | 3D | Codex 在 Blender 里建 | 圆形金属底座（高 2 cm）+ 毛毡转盘（厚 1 cm），直径 36 cm，原点在底面中心；低于 2000 面 |
+| 环形软垫 `RelicPropCushion.fbx` | 3D | Codex 在 Blender 里建 | 扁圆环（沙袋圈），外径 22 cm、内径 10 cm、高 4 cm，深灰绿绒布材质，原点在底面中心；低于 3000 面。拼接关可用同一模型缩小 |
+| 泥土 PBR 贴图 `RelicMud_Albedo / _Normal / _Height.png` | 贴图 | 从 Poly Haven 下载（CC0），选干裂泥土 / 干土类 | 1K–2K，四方连续；在 `RelicLit` 里按物体空间三面投影使用 |
+| 浮尘颗粒 `RelicDust_Grain.png` | 贴图 | 程序生成（噪点） | 512²，四方连续，灰度 |
+| 刷子圆环 | 贴图 | 程序生成 | 256²，透明底细圆环，贴在器物表面显示刷子大小 |
+| 碎屑颗粒 `RelicDebris_Mud.png` / `RelicDebris_Dust.png` | 贴图 | 程序生成 | 各 128²，透明底：泥块是几块不规则小土块的图集，浮尘是柔和的烟团 |
 | 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | 从 Poly Haven 下载（CC0），选室内摄影棚类 | 1K |
 | 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5） | 1024 × 512，九宫格，边距 64 px |
 | 中文字体 | 字体 | 下载霞鹜文楷（OFL 许可），连同许可证放进 `Fonts/` | — |
 | 软毛刷光标 `RelicUIToolBrush.png` | 2D | GPT（§6.6） | 256²，透明底，刷头在左上角（热点） |
 
-台灯不建模：只放一盏画面外的聚光灯。工具的 3D 模型等 R2 有多种工具时再做。
+台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。工具的 3D 模型等 R2 有多种工具时再做。
 
 ## 6. 出图提示词（GPT）
 
@@ -124,7 +128,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 ### 6.1 风格概念图
 
 ```text
-Wide 16:9 concept art for a calm, realistic restoration game. First-person view of a conservator seated at a workbench in a modern Chinese museum conservation lab. Center of frame: an ancient Chinese bronze gui vessel with green-brown patina sits on a small round felt turntable, partly covered in patches of yellow-brown excavation soil. On the light walnut wooden tabletop: a gray-green self-healing restoration mat with faint measuring grid, a neat tray of fine tools (soft brushes, bamboo picks, scalpels, cotton swabs). A warm white articulated desk lamp just outside the frame lights the vessel from upper right, soft shadows. Background softly out of focus: wooden specimen cabinets, labeled storage boxes, a tall window with cool diffused daylight. Quiet, focused, clean, slightly warm mood. Muted desaturated background, the vessel is the brightest and sharpest element. Realistic but soft painterly rendering, no people, no hands, no text, no watermark.
+Wide 16:9 concept art for a calm, realistic restoration game. First-person view of a conservator seated at a workbench in a modern Chinese museum conservation lab. Center of frame: an ancient Chinese bronze gui vessel with green-brown patina rests on a ring-shaped padded cloth cushion, partly covered in patches of yellow-brown excavation soil. On the light walnut wooden tabletop: a gray-green self-healing restoration mat with faint measuring grid, a neat tray of fine tools (soft brushes, bamboo picks, scalpels, cotton swabs). A warm white articulated desk lamp just outside the frame lights the vessel from upper right, soft shadows. Background softly out of focus: wooden specimen cabinets, labeled storage boxes, a tall window with cool diffused daylight. Quiet, focused, clean, slightly warm mood. Muted desaturated background, the vessel is the brightest and sharpest element. Realistic but soft painterly rendering, no people, no hands, no text, no watermark.
 ```
 
 ### 6.2 修复室后景
@@ -169,6 +173,9 @@ A single game cursor icon, square, transparent background: a small conservator's
 |---|---|
 | 2026-12-12 | 新建：接入青铜簋和青瓷瓶（切成 8 块），场景白模 |
 | 2026-12-12 | 加视觉方向、色板、目录规划、R1.5 / R1.7 资产清单和出图提示词 |
+| 2026-12-13 | R1.7 改为基础美术：转台换成环形软垫，加泥土 PBR 贴图、浮尘颗粒、刷子圆环、碎屑颗粒 |
 | 2026-12-12 | 器物模型和贴图归入 `Relics/` 子目录。生成青铜簋脏迹贴图与预览，等待分布验收 |
 | 2026-12-12 | 青铜簋脏迹 v2 改为偏一侧成簇，重做埋土块、碗内积土及口沿浮尘，等待分布验收 |
 | 2026-12-12 | 定稿青铜簋脏迹，调整碗内泥点轮廓和口沿浮尘渐变；接入双层脏迹、刷屑和循环占位音 |
+| 2026-12-13 | 合成三层刷擦循环素材，导出 12 秒试听样带 |
+| 2026-12-13 | 根据试听改用单层布朗噪声摩挲声，覆盖 `RelicScrub.wav`，接入刷速音量，清理三层素材与样带 |

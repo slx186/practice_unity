@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 拼接关：器物只留底座在转台上，其余碎片摊在托盘上。按住左键拿起碎片，拖到器物上对应的缺口，
+/// 拼接关：器物只留底座在垫子上，其余碎片摊在托盘上。按住左键拿起碎片，拖到器物上对应的缺口，
 /// 光标离缺口足够近、缺口又朝着镜头时松手即拼上（碎片变绿表示能拼）；否则碎片回到托盘。碎片全部拼上即完成。
 /// 拿起时碎片保持它在器物上的正确朝向，所以玩家要做的是找对缺口，并把缺口转到面前。
 /// </summary>
@@ -19,8 +19,6 @@ public class RelicAssemblyLevel : RelicLevel
     [SerializeField, Range(-1f, 1f)] private float minFacing = 0.2f;
     [Tooltip("没拼上时碎片飞回托盘的时长（秒）")]
     [SerializeField, Min(0.01f)] private float returnDuration = 0.25f;
-    [Tooltip("射线最远距离（米）")]
-    [SerializeField, Min(0.1f)] private float maxRayDistance = 5f;
     [Tooltip("光标指着碎片 / 拿着碎片时的高亮")]
     [SerializeField, ColorUsage(false, true)] private Color hoverColor = new Color(0.22f, 0.18f, 0.1f);
     [Tooltip("拿着的碎片可以拼上时的高亮")]
@@ -70,6 +68,13 @@ public class RelicAssemblyLevel : RelicLevel
     private void Update()
     {
         if (ViewCamera == null) return;
+
+        UpdateAssembly();
+        Inspector.Busy = held != null;
+    }
+
+    private void UpdateAssembly()
+    {
         if (IsComplete)
         {
             SetHovered(null);
@@ -117,7 +122,7 @@ public class RelicAssemblyLevel : RelicLevel
     private RelicShard PickShard(Ray ray)
     {
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return null;
-        if (!Physics.Raycast(ray, out RaycastHit hit, maxRayDistance)) return null;
+        if (!Physics.Raycast(ray, out RaycastHit hit, ViewCamera.farClipPlane)) return null;
 
         RelicShard shard = hit.collider.GetComponentInParent<RelicShard>();
         if (shard == null || shard.IsBase || shard.IsPlaced || shard.IsMoving) return null;
