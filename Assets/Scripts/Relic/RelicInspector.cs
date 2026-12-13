@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>捧起器物，在镜头空间自由旋转，并控制平移检视和放回。</summary>
@@ -10,6 +11,7 @@ public class RelicInspector : MonoBehaviour
     [SerializeField] private Transform holdPoint;
     [SerializeField, Min(0.01f)] private float focusDistance = 0.32f;
 
+    [SerializeField] private InputAction liftClick = new InputAction("LiftClick", InputActionType.Button, "<Mouse>/leftButton");
     [SerializeField] private InputAction rotateHold = new InputAction("RotateHold", InputActionType.Button, "<Mouse>/rightButton");
     [SerializeField] private InputAction look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
     [SerializeField] private InputAction zoom = new InputAction("Zoom", InputActionType.Value, "<Mouse>/scroll/y");
@@ -48,6 +50,8 @@ public class RelicInspector : MonoBehaviour
     private int dragIndex;
     private Vector2 angularVelocity;
 
+    public bool IsHeld => lifted && liftElapsed >= settings.LiftDuration && transition != Transition.Settle;
+
     public bool Busy
     {
         set
@@ -84,6 +88,7 @@ public class RelicInspector : MonoBehaviour
 
     private void OnEnable()
     {
+        liftClick.Enable();
         rotateHold.Enable();
         look.Enable();
         zoom.Enable();
@@ -95,6 +100,7 @@ public class RelicInspector : MonoBehaviour
 
     private void OnDisable()
     {
+        liftClick.Disable();
         rotateHold.Disable();
         look.Disable();
         zoom.Disable();
@@ -154,6 +160,13 @@ public class RelicInspector : MonoBehaviour
                 Vector3 toCamera = (targetCamera - holdPoint.position).normalized;
                 Quaternion targetRotation = Quaternion.FromToRotation(hit.normal, toCamera) * pivot.rotation;
                 StartTransition(Transition.Focus, settings.FocusDuration, targetRotation, targetCamera);
+            }
+            else if (!lifted && liftClick.WasPressedThisFrame()
+                && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+                && TryHitRelic(out _))
+            {
+                BeginLift();
+                blendLiftRotation = false;
             }
         }
 

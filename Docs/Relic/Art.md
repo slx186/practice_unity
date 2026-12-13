@@ -106,7 +106,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 资产 | 形式 | 制作 | 规格 |
 |---|---|---|---|
 | 风格概念图 | 2D 参考 | GPT（§6.1） | 16:9，只用来定调，不进游戏 |
-| 修复室后景 `RelicEnvBackdrop.png` | 2D | GPT（§6.2） | 2560 × 1440，接入时在 Unity 里放在工作台后方约 1.5 m 的面片上，略虚化 |
+| 修复室后景 `RelicEnvBackdrop.png` | 2D | GPT（§6.2） | **暂缓**：当前镜头俯视，画面里看不到工作台后方，等镜头能看到墙时再做。规格：2560 × 1440，放在工作台后方约 1.5 m 的面片上，略虚化 |
 | 木台面纹理 `RelicPropWood_Albedo.png` | 2D | GPT（§6.3） | 1024²，四方连续 |
 | 修复垫 `RelicPropMat_Albedo.png` | 2D | GPT（§6.4） | 2048 × 1024，铺在台面上 0.9 × 0.45 m 的面片 |
 | 环形软垫 `RelicPropCushion.fbx` | 3D | Codex 在 Blender 里建 | 扁圆环（沙袋圈），外径 22 cm、内径 10 cm、高 4 cm，深灰绿绒布材质，原点在底面中心；低于 3000 面。拼接关可用同一模型缩小 |
@@ -119,7 +119,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 中文字体 | 字体 | 下载霞鹜文楷（OFL 许可），连同许可证放进 `Fonts/` | — |
 | 软毛刷光标 `RelicUIToolBrush.png` | 2D | GPT（§6.6） | 256²，透明底，刷头在左上角（热点） |
 
-台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。工具的 3D 模型等 R2 有多种工具时再做。
+R1.7 分三张任务单：R1.7a 光照与环境（台灯、环境光与反射、后处理、木台面、修复垫、软垫），R1.7b 污垢与刷子，R1.7c 界面。台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。工具的 3D 模型等 R2 有多种工具时再做。
 
 ## 6. 出图提示词（GPT）
 
@@ -140,13 +140,13 @@ Wide 16:9 background plate, 2560x1440, for a game. The back wall of a quiet Chin
 ### 6.3 木台面纹理
 
 ```text
-Seamless tileable texture, square, top-down orthographic view of a light walnut wooden workbench surface. Fine straight grain running horizontally, subtle wear, a few faint tool marks, matte finish. Even flat lighting, no shadows, no highlights, no perspective, no objects. Color around #8A6A4A. Must tile seamlessly on all four edges.
+Seamless tileable texture, square 1:1, top-down orthographic view of a light walnut wooden workbench surface made of long planks. Fine straight grain running horizontally from left to right, very subtle wear and a few faint tool marks, matte oiled finish. Evenly distributed detail with no knots, no large stains and no distinctive features, so repetition is not noticeable when tiled. Even flat lighting, no shadows, no highlights, no vignette, no perspective, no objects, no text. Color around #8A6A4A. Must tile seamlessly on all four edges.
 ```
 
 ### 6.4 修复垫
 
 ```text
-Top-down orthographic texture, 2:1 aspect, of a gray-green self-healing cutting mat used in conservation labs. Fine light beige grid lines every 1 cm, slightly thicker lines every 5 cm, a ruler scale along the top and left edges with only numbers (no words), subtle scratches and a few faint stains. Matte surface, even flat lighting, no shadows, no perspective, no objects on it. Main color around #5F7466.
+Top-down orthographic texture, 2:1 aspect, filling the whole image edge to edge, of a gray-green self-healing cutting mat used in conservation labs. Thin light beige grid lines in a regular square grid (about 40 cells across), every fifth line slightly thicker, small tick marks along the top and left edges. Very subtle scratches and one or two faint stains. Matte surface, even flat lighting, no shadows, no vignette, no perspective, no objects on it. No numbers, no letters, no text, no logo, no watermark. Main color around #5F7466.
 ```
 
 ### 6.5 界面面板
@@ -179,3 +179,4 @@ A single game cursor icon, square, transparent background: a small conservator's
 | 2026-12-12 | 定稿青铜簋脏迹，调整碗内泥点轮廓和口沿浮尘渐变；接入双层脏迹、刷屑和循环占位音 |
 | 2026-12-13 | 合成三层刷擦循环素材，导出 12 秒试听样带 |
 | 2026-12-13 | 根据试听改用单层布朗噪声摩挲声，覆盖 `RelicScrub.wav`，接入刷速音量，清理三层素材与样带 |
+| 2026-12-13 | R1.7 拆成 a / b / c 三步；后景图暂缓（镜头俯视看不到墙）；木台面、修复垫提示词改为不出文字和数字、避免明显重复特征 |

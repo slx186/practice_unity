@@ -37,6 +37,7 @@ public class RelicCleanLevel : RelicLevel
 
     private Vector3 lastHit;
     private bool hasLastHit;
+    private bool waitForScrubRelease;
     private float debrisRemainder;
     private float smoothedScrubSpeed;
 
@@ -62,6 +63,7 @@ public class RelicCleanLevel : RelicLevel
     {
         relic.ResetDirt();
         hasLastHit = false;
+        waitForScrubRelease = false;
         debrisRemainder = 0f;
     }
 
@@ -76,9 +78,13 @@ public class RelicCleanLevel : RelicLevel
         }
 
         bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        bool isHeld = Inspector.IsHeld;
+        bool scrubPressed = scrub.IsPressed();
+        if (!scrubPressed || scrub.WasReleasedThisFrame()) waitForScrubRelease = false;
+        if (scrubPressed && !isHeld) waitForScrubRelease = true;
         Ray ray = ViewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
         RaycastHit hit = default;
-        bool onRelic = !IsComplete && !overUI
+        bool onRelic = isHeld && !IsComplete && !overUI
             && Physics.Raycast(ray, out hit, ViewCamera.farClipPlane)
             && relic.Owns(hit.collider);
 
@@ -89,7 +95,7 @@ public class RelicCleanLevel : RelicLevel
             brushCursor.localScale = Vector3.one * (brushRadius * 2f);
         }
 
-        bool brushing = onRelic && scrub.IsPressed();
+        bool brushing = onRelic && scrubPressed && !waitForScrubRelease;
         Inspector.Busy = brushing;
         float dt = Time.deltaTime;
         if (!brushing || dt <= 0f)
