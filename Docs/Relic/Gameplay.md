@@ -1,7 +1,7 @@
 # 文物修复 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_03.unity`　引擎：Unity 6000.3（URP、3D 物理、Input System）　平台：PC（鼠标 + 键盘），基准分辨率 1920 × 1080
-> 状态：**R1–R1.7a 完成**（基础机制、清洁重做、自由检视、刷擦音效、Cinemachine 镜头、左键捧起、光照与环境），下一步 R1.7b 污垢与刷子。
+> 状态：**R1–R1.7b 完成**（基础机制、清洁重做、自由检视、刷擦音效、Cinemachine 镜头、左键捧起、光照与环境、污垢与刷子），下一步 R1.7c 界面。
 > 分工：Claude 负责设计和任务单，Codex 照任务单制作素材和实现（见 `AGENTS.md`）。
 
 ## 文档地图
@@ -36,8 +36,8 @@
 | R1.6b | 镜头改用 Cinemachine（每关一台虚拟相机，编辑时可见）；检视参数共用配置资产；工程整理 | 完成 |
 | R1.6c | 左键点击器物即可捧起 | 完成 |
 | R1.7a | 光照与环境：台灯阴影、环境光与反射、后处理、木台面、修复垫、环形软垫 | 完成 |
-| R1.7b | 污垢与刷子的质感、碎屑 | 已定方案（§9.3、`Art.md`） |
-| R1.7c | 界面：宣纸面板、中文字体 | 已定方案（§9.3、`Art.md`） |
+| R1.7b | 污垢与刷子：一笔刷干净、写实刷子、完成扫光 | 完成 |
+| R1.7c | 界面：先出两版效果图由用户选定，再做面板、中文字体、进度条 | 任务单已出（`Tasks/R1.7c_UI.md`） |
 | R2 | 清洁分层与工具：浮土 / 有害锈 / 包浆三层，不同工具去不同层，去掉不该去的扣"原真度" | 待设计 |
 | R3 | 拼接加深：手动旋转碎片、粘接剂、拼接顺序约束 | 待设计 |
 | R4 | 补配与全色：缺块用石膏补，调色补色 | 待设计 |
@@ -71,11 +71,11 @@
 | 规则 | 数值 / 说明 |
 |---|---|
 | 开局 | 青铜大部分表面干净。泥垢集中在一侧的纹饰凹槽、下腹到圈足的几块埋土和碗内底；浮尘落在口沿、肩部、扉棱顶等朝上面；朝下的面无脏迹 |
-| 刷 | 器物捧起后，光标经过器物时显示半透明范围球。用左键捧起后松开再按住左键刷，拖动时相邻落点连笔，背对镜头的面刷不到 |
-| 刷子 | 半径 2.5 cm，内侧 80% 满力，外侧平滑衰减；满力每秒刷除泥垢 1.5、浮尘 6 个厚度单位 |
-| 反馈 | 浮尘很快擦掉，泥垢逐渐变浅并露出青铜。刷屑颜色和数量随脏迹变化。泥垢、浮尘和干净表面共用一层轻柔摩挲声，刷得越快声音越响，停住或松手后淡出至静音 |
-| 进度 | 左上角显示「清理进度 xx%（目标 90%）」。进度按去掉的脏迹量除以初始总量统计，泥垢和浮尘每单位厚度分别计 1 和 0.25 |
-| 完成 | 去除至少 90% 的脏迹后弹出完成面板，剩余脏迹在 1 秒内淡出 |
+| 刷 | 捧起后显示写实 2D 刷子，毛尖在光标上，命中器物时显示淡淡的贴面范围环。用左键捧起后松开再按住左键刷，拖动时相邻落点连笔，背对镜头的面刷不到 |
+| 刷子 | 半径 3 cm，内侧 95% 满力。满力每秒刷除泥垢 6、浮尘 12 个厚度单位。约 0.3 m/s 一笔擦净，约 0.6 m/s 快扫时厚泥会有少量残留 |
+| 反馈 | 土块和灰团顺着刷动方向散开。刷子随落点靠近变大，刷动时绕毛尖轻摆，按住左键时软影收近。三种表面沿用同一层轻柔摩挲声，刷得越快声音越响，停住或松手后淡出至静音 |
+| 进度 | 左上角显示「清理进度 xx%（目标 90%）」。只统计达到可见下限的泥垢和浮尘，按去掉的量除以初始总量。两层每单位厚度分别计 1 和 0.25 |
+| 完成 | 去除至少 90% 后弹出完成面板。残余脏迹在 0.4 秒内淡出，再由暖色柔光从器底扫向口沿，用时 0.8 秒 |
 
 ### 2.4 关卡二：青瓷瓶 · 拼接
 
@@ -95,7 +95,7 @@
 ## 3. 设计原则
 
 - **修旧如旧，最小干预**（R2 起生效）：真实修复不追求"全新"，去掉有害的，保留历史痕迹。这是本玩法和普通清洁游戏的根本区别。
-- **手感优先**：刷擦、拿起、吸附要有即时反馈（范围球、高亮、变绿）。
+- **手感优先**：刷擦、拿起、吸附要有即时反馈（贴面范围环、高亮、变绿）。
 - **所见即所得**：器物大小、碎片的正确位置、托盘位置、镜头机位都由场景和模型决定，代码不存尺寸。
 - **一关一件器物，一件器物一种主工序**：先把单个机制做扎实，再组合。
 - **先发现，再处理**：脏迹、裂缝、缺口应该一眼看得出在哪，玩家的乐趣来自"看到问题 → 处理掉 → 立刻看到变化"，而不是给整件器物刷漆。
@@ -113,8 +113,9 @@
 | `RelicLevel` | 关卡基类，持有关卡名、说明、本关的 `CinemachineCamera` 和检视组件。`Begin` 将本关虚拟相机与用于射线检测的 `Main Camera` 交给检视组件，`Complete` 请求转正放回 |
 | `RelicInspector` | 捧起、镜头空间自由旋转与惯性、转到面前、回正和放回。推拉与观察过渡移动本关虚拟相机 |
 | `RelicInspectorSettings` | 两关共用的检视手感配置资产，保存转速、惯性、过渡时长和滚轮推拉参数 |
-| `RelicCleanLevel` | 清洁关：光标射线 → 刷子落点 → 调用 `RelicDirtMask.Paint`。显示范围球，按回读的落点厚度估算刷屑，按落点速度调节刷声，按去除比例完成 |
-| `RelicDirtMask` | 器物上的污垢遮罩：从初始贴图初始化双层 UV 遮罩；擦除、扩边、GPU 回读统计与落点采样、完成后淡出 |
+| `RelicCleanLevel` | 清洁关：光标射线、笔迹、刷屑发射和完成判定。把同帧屏幕坐标、命中位置与按压状态交给刷子，按实际落点速度调节刷声 |
+| `RelicBrush` | 写实 2D 刷子与系统光标切换，按命中深度换算显示大小，绕毛尖摆动并过渡软影偏移 |
+| `RelicDirtMask` | 擦除、扩边、按材质下限回读统计及落点采样，驱动剩余脏迹淡出和完成扫光 |
 | `RelicAssemblyLevel` | 拼接关：碎片摆上托盘、悬停 / 拿起 / 跟随 / 判定吸附 / 放回 |
 | `RelicShard` | 单块碎片：记住在器物上的正确位置和中心，提供摆放、飞回、装上、高亮 |
 | `UI/RelicHUD` | 选关面板、修复中的说明与进度、完成面板；按钮转给 `RelicGame` |
@@ -123,9 +124,8 @@ Shader（`Assets/Art/Relic/Shaders/`）：
 
 | Shader | 用途 |
 |---|---|
-| `Relic/RelicLit` | 器物和场景物件的 URP 前向 PBR；读 glTF 约定的 ORM 贴图；叠加污垢；`_EmissionColor` 做高亮 |
+| `Relic/RelicLit` | 器物和场景物件的 URP 前向 PBR；读 glTF 约定的 ORM 贴图。只有青铜簋材质开启 `_RELIC_DIRT`，叠加污垢与范围环；`_EmissionColor` 做高亮 |
 | `Hidden/Relic/DirtPaint` | 只给 `RelicDirtMask` 用：Init / Paint / Dilate 三个 pass |
-| `Relic/BrushCursor` | 刷子范围球，半透明无光照 |
 
 ### 4.2 场景层级（Scene_03）
 
@@ -145,8 +145,9 @@ Level1_BronzeGui_Clean   RelicCleanLevel
       RelicBronzeGui     prefab 实例，向下 0.10 m 落在垫子上
     HoldPoint            捧起点，本地 (0, 0.22, -0.2)，即世界 (0, 0.22, -0.375)：捧起时器物稍微移近镜头
   LevelCamera            CinemachineCamera，(0, 0.54, -1.08)，俯角 22°，FOV 32°（用户在编辑器中手调的取景）
-  BrushCursor            刷子范围球（默认隐藏）
-  BrushDebris            代码发射的世界空间刷屑
+  BrushDebris            世界空间刷屑根节点
+    MudDebris             土块 Billboard，落到台面后缩小消失
+    DustDebris            薄灰 Billboard，跟随刷动方向飘开、淡出
   ScrubAudio             2D 循环刷擦声，初始静音
 Level2_CeladonVase_Assembly   RelicAssemblyLevel（默认不激活）
   Inspector              RelicInspector，位置 (0, 0, 0.1)
@@ -158,6 +159,7 @@ Level2_CeladonVase_Assembly   RelicAssemblyLevel（默认不激活）
   Tray                   两块毡垫 MatLeft / MatRight + 7 个放碎片的点 Slot1–7
 RelicGame              RelicGame（levels 按选关顺序）
 EventSystem            InputSystemUIInputModule
+RelicBrush             独立 Overlay Canvas，排序 -1，由清洁关引用
 RelicHUD               prefab 实例
 ```
 
@@ -168,6 +170,7 @@ RelicHUD               prefab 实例
 | Prefab | 结构 |
 |---|---|
 | `RelicBronzeGui` | 根节点挂 `RelicDirtMask`；子节点 `Model` 是 `RelicBronzeGui.fbx`（导入时生成 MeshCollider） |
+| `RelicBrush` | Screen Space Overlay Canvas，排序 −1，CanvasScaler 与 `RelicHUD` 相同。`Icon` 是毛尖支点，`Shadow` 在 `Image` 后方，两个 Image 均关闭射线检测 |
 | `RelicCeladonVase` | 根节点下 `Shard00`–`Shard07`，各挂 `RelicShard`（`Shard00` 勾 isBase），子节点 `Model` 是对应碎片 FBX。所有碎片都在原点，拼好的样子就是正确位置 |
 | `RelicHUD` | Screen Space Overlay Canvas：`PlayPanel`（左上信息框 + 右上两个按钮）、`MenuPanel`、`CompletePanel` |
 
@@ -200,11 +203,15 @@ RelicHUD               prefab 实例
 | 初始化 | Init pass 用第一套 UV 展开网格，从 `RelicBronzeGui_Dirt.png` 采样 R/G，表面像素 B 写 1。首次回读计算开局总量 |
 | 擦除 | Paint pass 在 UV 空间绘制，用落点连成的世界空间胶囊算距离衰减，乘上法线朝向衰减，按各层速度用 RevSub 扣掉 R/G |
 | 扩边 | Dilate pass 用 B 判断覆盖。对邻近的表面像素取 R/G 平均，向 UV 岛外扩 2 像素到显示 RT |
-| 显示 | `RelicLit` 用物体空间多尺度噪声做泥垢碎边和色斑；泥垢较厚处偏深，浮尘覆盖随泥量减弱。两层都会降低金属感、提高粗糙度、压平法线 |
-| 统计 | 有变化时每 0.1 秒发起异步回读，复制到常驻 `Color32[]`。只对 B 标记的表面求和（R × 1 + G × 0.25），`RemovedRatio` = 1 − 剩余量 ÷ 开局总量。开局总量为零时进度直接为 100% |
+| 显示 | 泥土色、法线、高度与浮尘疏密用物体空间三面投影。泥垢阈值随高度图从 0.32 到 0.25，窄过渡直接从土块到青铜。浮尘低于 0.10 隐藏，0.10–0.25 淡入。泥土贴图法线强度减半，保留干土色与纹理 |
+| 范围环 | `RelicDirtMask.SetBrushRing` 用现有 MaterialPropertyBlock 写入射线落点、实际刷半径和显隐。Shader 按世界距离绘制约 2 px 暖白线。仅捧起且命中时显示，悬停不透明度 0.3、按住 0.5 |
+| 统计 | 有变化时每 0.1 秒发起异步回读，复制到常驻 `Color32[]`。只对 B 标记的表面按材质 `_MudVisibleMin` / `_DustVisibleMin` 过滤，再求和（R × 1 + G × 0.25）。`RemovedRatio` = 1 − 剩余量 ÷ 同规则的开局总量，开局总量为零时直接为 100% |
+| 完成效果 | `RelicDirtMask` 以现有 MaterialPropertyBlock 驱动 0.4 秒透明度淡出和 0.8 秒暖色扫光。光带沿器物本地高度向上移动，结束后强度归零 |
 | 落点采样 | 簋的 FBX 开启 Read/Write；用 `RaycastHit.textureCoord` 向 `SampleDirt` 查询最近一次回读的像素，估算刷屑。回读结果第 0 行对应 UV 的 v = 0 |
 
 世界空间距离用于刷除，保证跨 UV 接缝不断笔、刷子大小与贴图密度无关。UV 落点用于估算刷屑。
+
+清洁关从同一帧的光标位置做 UI 和器物射线检测。2D 图标在掠过器物外时也跟随光标，悬停 UI、完成或切关时恢复系统光标。
 
 刷擦声在 `ScrubAudio` 上循环。起笔时将音量置零并随机选取样本起点。刷速取相邻落点距离除以帧时长，以 0.05 秒时间常数做指数平滑。平滑后刷速从 0.02 到 0.3 m/s 映射到 0 至 0.3 的音量上限，松手或离开器物时将刷速清零。音量用 `MoveTowards` 逼近目标，从静音到满量用时 0.06 秒，从满量到静音用时 0.15 秒。
 
@@ -239,15 +246,19 @@ RelicHUD               prefab 实例
 | 木台面 | `RelicWorkbench.mat` | Base Map / Tiling / Roughness / Metallic | 木纹沿 X，每 0.8 m 平铺一次，粗糙度 0.85，金属度 0 |
 | 修复垫 | `RelicPropMat.mat` | Base Map / Roughness / Metallic | 整张网格贴图，粗糙度 0.8，金属度 0 |
 | 软垫、托盘毛毡 | `RelicCushion.mat`、`RelicFelt.mat` | Base Color / Roughness / Metallic | 本白棉布 `#8F846F`、粗糙度 0.95；暖灰毛毡 `#4B4741`、粗糙度 1；金属度均为 0 |
-| 刷子大小 / 满力范围 | `Level1_BronzeGui_Clean` → `RelicCleanLevel` | Brush Radius / Brush Core | 0.025 m / 0.8 |
-| 刷除速度 | 同上 | Mud Rate / Dust Rate | 1.5 / 6 厚度单位每秒 |
+| 刷子大小 / 满力范围 | `Level1_BronzeGui_Clean` → `RelicCleanLevel` | Brush Radius / Brush Core | 0.03 m / 0.95 |
+| 刷除速度 | 同上 | Mud Rate / Dust Rate | 6 / 12 厚度单位每秒 |
 | 完成目标 / 连笔距离 | 同上 | Complete Ratio / Max Stroke Gap | 0.9 / 0.04 m |
-| 刷屑 | 同上 | Debris / Mud Debris Per Unit / Dust Debris Per Unit / Mud Debris Color / Dust Debris Color | `BrushDebris` / 400 / 150 / `#7A5A36` / `#B0A898` |
+| 刷屑 | 清洁关 → `RelicCleanLevel` / `BrushDebris` | Mud Debris Per Unit / Dust Debris Per Unit | 12 / 4。土块 4–9 mm，沿笔迹方向约 0.3 m/s 后落到台面。灰团 15 → 40 mm，0.4–0.6 秒淡出，最高不透明度 0.30 |
 | 刷擦声 | 同上 | Scrub Audio / Scrub Volume / Full Speed / Min Move Speed | `ScrubAudio` / 0.3 / 0.3 m/s / 0.02 m/s |
 | 刷声平滑 / 淡入 / 淡出 | 同上 | Speed Smoothing / Scrub Attack / Scrub Release | 0.05 / 0.06 / 0.15 秒 |
 | 初始脏迹 / 精度 | `RelicBronzeGui` prefab → `RelicDirtMask` | Initial Dirt / Resolution | `RelicBronzeGui_Dirt.png` / 1024 |
-| 进度权重 / 统计间隔 / 淡出时长 | 同上 | Mud Weight / Dust Weight / Readback Interval / Fade Duration | 1 / 0.25 / 0.1 秒 / 1 秒 |
-| 污垢颜色、粗糙度、碎边 | `RelicBronzeGui.mat` | Mud Color Light / Dark、Dust Color、Dust Opacity、Mud / Dust Roughness、Dirt Edge Breakup、Dirt Noise Scale | `#9A7444` / `#5C4128`、`#A49C8E`、0.75、0.95 / 0.85、0.5、60 |
+| 进度权重 / 统计间隔 / 淡出时长 | 同上 | Mud Weight / Dust Weight / Readback Interval / Fade Duration | 1 / 0.25 / 0.1 秒 / 0.4 秒 |
+| 污垢颜色与投影 | `RelicBronzeGui.mat` | Mud Tint / Dust Color / Mud Tiling / Dust Tiling / Mud Visible Min / Dust Visible Min | `#FFF7EB` / `#C9C4B8` / 10 / 12.5 次每米 / 0.25 / 0.10。泥土取样亮度乘 1.25，法线强度 0.5 |
+| 刷子表现 | `RelicBrush` prefab | World Height / Min Height / Max Height / Max Swing / Swing Time / Full Swing Speed | 0.057 m，120–200 px（按 1080 屏高），摆幅 10°、0.15 秒回正、满幅速度 600 参考像素每秒。光标离开器物时保持最后一次大小 |
+| 刷子软影 | `RelicBrush` prefab | Hover Shadow Offset / Pressed Shadow Offset / Press Time / Shadow Alpha | (−14, −12) / (−4, −4) px（按 1080 屏高），0.05 秒过渡，黑色不透明度 0.30 |
+| 范围环 | `RelicDirtMask.SetBrushRing` | 悬停 / 按住不透明度 | 0.30 / 0.50 |
+| 完成扫光 | 青铜簋 prefab → `RelicDirtMask` | Shine Duration | 0.8 秒，脏迹淡出后开始 |
 | 吸附距离 | `Level2_CeladonVase_Assembly` → `RelicAssemblyLevel` | Snap Screen Ratio | 0.06 屏高 |
 | 缺口朝向要求 | 同上 | Min Facing | 0.2 |
 | 飞回时长 | 同上 | Return Duration | 0.25 秒 |
@@ -286,6 +297,11 @@ RelicHUD               prefab 实例
 | 2026-12-13 | 两关检视共用 `RelicInspectorSettings` 资产 | 消除参数重复，调一次即可同步两关的检视手感 |
 | 2026-12-13 | 用暖白聚光台灯取代方向主光，配合三色环境光、摄影棚 HDRI 与后处理 | URP 的附加光能投软阴影，台灯的光圈把视线集中在器物上 |
 | 2026-12-13 | 提高木台面粗糙度，用暖色线性雾压暗远处台面 | 台面斜角反射摄影棚 HDRI 会发灰。压暗远处可把视线集中在台灯光圈内 |
+| 2026-12-15 | R1.7b 只改污垢和刷子的外观，不同脏迹仍用同一把刷子；刷子由 2D 光标改为 3D 模型 | 先把清洁的观感做好，工具分工留到 R2。光照完成后 2D 图标会和场景脱节，3D 刷子受同一盏灯照射，接触感更可信 |
+| 2026-12-15 | 土块和浮尘拆成两套粒子系统，颜色、尺寸和寿命改由场景配置 | 各自做出下落、停住或飘散的反馈，清洁代码只按两层去除量发射 |
+| 2026-12-15 | 清洁改为"一笔刷干净"：刷子加大、刷除加快、泥垢不再分段变薄，进度只统计看得见的脏；刷子由 3D 模型改回 2D 图标 | 体验反馈：分段剥落太琐碎，没有清理的快感；3D 刷柄在弧面上必然插进器壁，模型越写实越暴露问题。写实与爽快冲突时选爽快 |
+| 2026-12-15 | 刷除速度和刷子半径小幅回调；刷子由卡通图标改为写实图片，加影子、随镜头远近变大小 | 体验反馈：上一版略快；卡通描边和固定大小让刷子像界面图标，与写实场景脱节。仍用 2D 图片，避免 3D 刷柄穿进器壁 |
+| 2026-12-15 | 刷半径回调至 0.03 m、泥垢 / 浮尘速率回调至 6 / 12，刷子改用随命中距离缩放的写实 2D Sprite 与软影 | 正常速度仍一笔清理，快速扫过厚泥留少量残余；统一刷具与修复台的视觉风格，同时遮挡关系由屏幕叠层处理 |
 
 ---
 
@@ -295,7 +311,7 @@ RelicHUD               prefab 实例
 |---|---|
 | 已知 | 碎片 04、07 各带两小块不相连的碎屑（兽耳和衔环被切开），跟随所属碎片一起移动 |
 | 渲染 | `PC_RPAsset` 由附加光阴影渲染台灯投影。环境反射直接使用场景的 Custom HDRI，无需烘焙 |
-| 下一步 | R1.7b 污垢与刷子，之后 R1.7c 界面 |
+| 下一步 | R1.7c 界面 |
 
 ---
 
@@ -310,8 +326,4 @@ RelicHUD               prefab 实例
 | 项 | 做法 |
 |---|---|
 | 背景 | 暂缓：当前镜头俯视看不到工作台后方，远处台面由暖色线性雾压暗；镜头能看到墙时再加修复室后景图 |
-| 界面 | 宣纸质感面板、开源中文字体 |
-| 泥垢质感 | 有厚度和颗粒：泥土 PBR 贴图（颜色、法线、高度）按物体空间三面投影，厚处有干裂纹、边缘略深；刷到半薄时留下渗进凹处的淡土色，而不是直接消失 |
-| 浮尘质感 | 细密颗粒感的薄灰 |
-| 刷子 | 去掉半透明球，改成贴在器物表面、随表面朝向的圆环，表示刷子大小；光标处显示软毛刷图标，刷动时轻微摆动 |
-| 碎屑 | 泥垢掉的是小土块（带贴图的颗粒），浮尘是一小团烟尘 |
+| 界面 | 压暗的宣纸面板、霞鹜文楷、进度条；操作说明精简成三行；完成面板放右侧，不挡修好的器物 |

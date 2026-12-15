@@ -1,27 +1,28 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 /// <summary>清洁关：以光标射线定位刷子，按脏迹去除量推进进度并提供刷屑和声音。</summary>
 public class RelicCleanLevel : RelicLevel
 {
     [SerializeField] private RelicDirtMask relic;
-    [Tooltip("刷子范围的显示物体（不能带碰撞体），缩放会被设为刷子直径")]
-    [SerializeField] private Transform brushCursor;
-    [SerializeField, Min(0.001f)] private float brushRadius = 0.025f;
+    [Tooltip("跟随屏幕光标的软毛刷图标")]
+    [SerializeField] private RelicBrush brush;
+    [SerializeField, Min(0.001f)] private float brushRadius = 0.03f;
     [Tooltip("满力范围占刷子半径的比例")]
-    [SerializeField, Range(0f, 1f)] private float brushCore = 0.8f;
-    [SerializeField, Min(0.01f)] private float mudRate = 1.5f;
-    [SerializeField, Min(0.01f)] private float dustRate = 6f;
+    [SerializeField, Range(0f, 1f)] private float brushCore = 0.95f;
+    [SerializeField, Min(0.01f)] private float mudRate = 6f;
+    [SerializeField, Min(0.01f)] private float dustRate = 12f;
     [SerializeField, Range(0.5f, 1f)] private float completeRatio = 0.9f;
     [Tooltip("前后两帧落点超过这个距离（米）就不连成一笔")]
     [SerializeField, Min(0f)] private float maxStrokeGap = 0.04f;
 
-    [SerializeField] private ParticleSystem debris;
-    [SerializeField, Min(0f)] private float mudDebrisPerUnit = 400f;
-    [SerializeField, Min(0f)] private float dustDebrisPerUnit = 150f;
-    [SerializeField] private Color mudDebrisColor = new Color32(122, 90, 54, 255);
-    [SerializeField] private Color dustDebrisColor = new Color32(176, 168, 152, 255);
+    [SerializeField] private ParticleSystem mudDebris;
+    [SerializeField] private ParticleSystem dustDebris;
+    [SerializeField, Min(0f)] private float mudDebrisPerUnit = 12f;
+    [SerializeField, Min(0f)] private float dustDebrisPerUnit = 4f;
     [SerializeField] private AudioSource scrubAudio;
     [SerializeField, Range(0f, 1f)] private float scrubVolume = 0.3f;
     [SerializeField, Min(0.001f)] private float fullSpeed = 0.3f;
@@ -38,8 +39,12 @@ public class RelicCleanLevel : RelicLevel
     private Vector3 lastHit;
     private bool hasLastHit;
     private bool waitForScrubRelease;
-    private float debrisRemainder;
+    private float mudDebrisRemainder;
+    private float dustDebrisRemainder;
     private float smoothedScrubSpeed;
+    private readonly List<RaycastResult> uiHits = new();
+    private PointerEventData pointerEvent;
+    private EventSystem pointerEventSystem;
 
     public override float Progress => Mathf.Clamp01(relic.RemovedRatio / completeRatio);
     public override string ProgressText => $"清理进度 {Mathf.FloorToInt(relic.RemovedRatio * 100f)}%（目标 {Mathf.RoundToInt(completeRatio * 100f)}%）";
@@ -54,7 +59,8 @@ public class RelicCleanLevel : RelicLevel
     {
         scrub.Disable();
         point.Disable();
-        brushCursor.gameObject.SetActive(false);
+        if (brush) brush.Hide();
+        if (relic) relic.SetBrushRing(default, brushRadius, false, false);
         smoothedScrubSpeed = 0f;
         if (scrubAudio != null) scrubAudio.volume = 0f;
     }
@@ -64,7 +70,8 @@ public class RelicCleanLevel : RelicLevel
         relic.ResetDirt();
         hasLastHit = false;
         waitForScrubRelease = false;
-        debrisRemainder = 0f;
+        mudDebrisRemainder = 0f;
+        dustDebrisRemainder = 0f;
     }
 
     private void Update()
@@ -73,31 +80,34 @@ public class RelicCleanLevel : RelicLevel
 
         if (!IsComplete && relic.RemovedRatio >= completeRatio)
         {
-            relic.FadeOutRemaining();
+            relic.PlayCompletionEffect();
             Complete();
         }
 
-        bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         bool isHeld = Inspector.IsHeld;
+        Vector2 screenPoint = point.ReadValue<Vector2>();
+        bool overUI = isHeld && !IsComplete && IsOverUI(screenPoint);
         bool scrubPressed = scrub.IsPressed();
         if (!scrubPressed || scrub.WasReleasedThisFrame()) waitForScrubRelease = false;
         if (scrubPressed && !isHeld) waitForScrubRelease = true;
-        Ray ray = ViewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
+        Ray ray = ViewCamera.ScreenPointToRay(screenPoint);
         RaycastHit hit = default;
         bool onRelic = isHeld && !IsComplete && !overUI
             && Physics.Raycast(ray, out hit, ViewCamera.farClipPlane)
             && relic.Owns(hit.collider);
 
-        brushCursor.gameObject.SetActive(onRelic);
-        if (onRelic)
-        {
-            brushCursor.position = hit.point;
-            brushCursor.localScale = Vector3.one * (brushRadius * 2f);
-        }
-
-        bool brushing = onRelic && scrubPressed && !waitForScrubRelease;
+        bool pressed = scrubPressed && !waitForScrubRelease;
+        bool brushing = onRelic && pressed;
         Inspector.Busy = brushing;
         float dt = Time.deltaTime;
+        relic.SetBrushRing(hit.point, brushRadius, onRelic, brushing);
+        if (brush)
+        {
+            if (isHeld && !IsComplete && !overUI)
+                brush.Show(screenPoint, ViewCamera, onRelic ? hit.point : null, pressed, brushing, dt);
+            else
+                brush.Hide();
+        }
         if (!brushing || dt <= 0f)
         {
             hasLastHit = false;
@@ -114,7 +124,11 @@ public class RelicCleanLevel : RelicLevel
         float mudOut = Mathf.Min(local.x, mudAmount);
         float dustOut = Mathf.Min(local.y, dustAmount);
         relic.Paint(from, hit.point, ray.direction, brushRadius, brushCore, mudAmount, dustAmount);
-        EmitDebris(hit, mudOut, dustOut);
+        Vector3 stroke = Vector3.ProjectOnPlane(hit.point - from, hit.normal).normalized;
+        EmitDebris(mudDebris, hit, mudOut * mudDebrisPerUnit, ref mudDebrisRemainder,
+            stroke * 0.3f + hit.normal * 0.11f, 0.065f);
+        EmitDebris(dustDebris, hit, dustOut * dustDebrisPerUnit, ref dustDebrisRemainder,
+            stroke * 0.16f + hit.normal * 0.04f, 0.035f);
 
         if (!hasLastHit && scrubAudio != null && scrubAudio.clip != null)
         {
@@ -131,27 +145,44 @@ public class RelicCleanLevel : RelicLevel
         hasLastHit = true;
     }
 
-    private void EmitDebris(RaycastHit hit, float mudOut, float dustOut)
+    private bool IsOverUI(Vector2 screenPoint)
     {
-        if (debris == null) return;
+        var eventSystem = EventSystem.current;
+        if (!eventSystem) return false;
+        if (pointerEventSystem != eventSystem)
+        {
+            pointerEventSystem = eventSystem;
+            pointerEvent = new PointerEventData(eventSystem);
+        }
 
-        float mudCount = mudOut * mudDebrisPerUnit;
-        float dustCount = dustOut * dustDebrisPerUnit;
-        float count = debrisRemainder + mudCount + dustCount;
+        // 用本帧的光标位置做 UI 检测，与刷子和器物射线使用同一位置。
+        pointerEvent.position = screenPoint;
+        eventSystem.RaycastAll(pointerEvent, uiHits);
+        bool overUI = false;
+        foreach (var hit in uiHits)
+        {
+            if (hit.module is not GraphicRaycaster) continue;
+            overUI = true;
+            break;
+        }
+        uiHits.Clear();
+        return overUI;
+    }
+
+    private static void EmitDebris(ParticleSystem system, RaycastHit hit, float amount,
+        ref float remainder, Vector3 velocity, float spread)
+    {
+        if (!system) return;
+        float count = remainder + amount;
         int wholeCount = Mathf.FloorToInt(count);
-        debrisRemainder = count - wholeCount;
+        remainder = count - wholeCount;
         if (wholeCount == 0) return;
 
-        var emit = new ParticleSystem.EmitParams
-        {
-            position = hit.point + hit.normal * 0.002f,
-            startColor = mudCount >= dustCount ? mudDebrisColor : dustDebrisColor,
-        };
-
+        var emit = new ParticleSystem.EmitParams { position = hit.point + hit.normal * 0.002f };
         for (int i = 0; i < wholeCount; i++)
         {
-            emit.velocity = hit.normal * 0.15f + Random.insideUnitSphere * 0.1f;
-            debris.Emit(emit, 1);
+            emit.velocity = velocity + Random.insideUnitSphere * spread;
+            system.Emit(emit, 1);
         }
     }
 

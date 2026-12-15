@@ -16,16 +16,23 @@ Shader "Relic/RelicLit"
         [HDR] _EmissionColor("Emission (Highlight)", Color) = (0, 0, 0, 1)
 
         [Header(Dirt)]
+        [Toggle(_RELIC_DIRT)] _RelicDirt("Enable Dirt and Brush Ring", Float) = 0
         [NoScaleOffset] _DirtMask("Dirt Mask (RG)", 2D) = "black" {}
         _DirtVisibility("Dirt Visibility", Range(0, 1)) = 1
-        _MudColorLight("Mud Color Light", Color) = (0.6039216, 0.4549020, 0.2666667, 1)
-        _MudColorDark("Mud Color Dark", Color) = (0.3607843, 0.2549020, 0.1568627, 1)
-        _DustColor("Dust Color", Color) = (0.6431373, 0.6117647, 0.5568627, 1)
-        _DustOpacity("Dust Opacity", Range(0, 1)) = 0.75
-        _DirtNoiseScale("Dirt Noise Scale (per meter)", Float) = 60
-        _DirtEdge("Dirt Edge Breakup", Range(0, 0.95)) = 0.5
-        _MudRoughness("Mud Roughness", Range(0, 1)) = 0.95
-        _DustRoughness("Dust Roughness", Range(0, 1)) = 0.85
+        [NoScaleOffset] _MudAlbedo("Mud Albedo", 2D) = "white" {}
+        [Normal][NoScaleOffset] _MudNormal("Mud Normal", 2D) = "bump" {}
+        [NoScaleOffset] _MudHeight("Mud Height", 2D) = "gray" {}
+        [NoScaleOffset] _DustGrain("Dust Grain", 2D) = "gray" {}
+        _MudTint("Mud Tint", Color) = (1, 1, 1, 1)
+        _DustColor("Dust Color", Color) = (0.7882353, 0.7686275, 0.7215686, 1)
+        _MudTiling("Mud Repeats Per Meter", Float) = 10
+        _DustTiling("Dust Repeats Per Meter", Float) = 12.5
+        _MudVisibleMin("Mud Visibility Minimum", Range(0, 1)) = 0.25
+        _DustVisibleMin("Dust Visibility Minimum", Range(0, 1)) = 0.1
+        [HideInInspector] _CompletionShine("Shine Axis and Height", Vector) = (0, 1, 0, 0)
+        [HideInInspector] _CompletionShineStrength("Shine Strength", Float) = 0
+        [HideInInspector] _BrushRing("Brush Ring Center & Radius", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _BrushRingOpacity("Brush Ring Opacity", Float) = 0
     }
 
     SubShader
@@ -43,14 +50,16 @@ Shader "Relic/RelicLit"
             half _BumpScale;
             half4 _EmissionColor;
             half _DirtVisibility;
-            half4 _MudColorLight;
-            half4 _MudColorDark;
+            half4 _MudTint;
             half4 _DustColor;
-            half _DustOpacity;
-            float _DirtNoiseScale;
-            half _DirtEdge;
-            half _MudRoughness;
-            half _DustRoughness;
+            float _MudTiling;
+            float _DustTiling;
+            half _MudVisibleMin;
+            half _DustVisibleMin;
+            float4 _CompletionShine;
+            half _CompletionShineStrength;
+            float4 _BrushRing;
+            half _BrushRingOpacity;
         CBUFFER_END
         ENDHLSL
 
@@ -76,13 +85,20 @@ Shader "Relic/RelicLit"
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
+            #pragma shader_feature_local_fragment _RELIC_DIRT
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_BaseMap);    SAMPLER(sampler_BaseMap);
             TEXTURE2D(_ORMMap);     SAMPLER(sampler_ORMMap);
             TEXTURE2D(_BumpMap);    SAMPLER(sampler_BumpMap);
+            #if defined(_RELIC_DIRT)
             TEXTURE2D(_DirtMask);   SAMPLER(sampler_DirtMask);
+            TEXTURE2D(_MudAlbedo);  SAMPLER(sampler_MudAlbedo);
+            TEXTURE2D(_MudNormal);  SAMPLER(sampler_MudNormal);
+            TEXTURE2D(_MudHeight);  SAMPLER(sampler_MudHeight);
+            TEXTURE2D(_DustGrain);  SAMPLER(sampler_DustGrain);
+            #endif
 
             struct Attributes
             {
@@ -103,29 +119,33 @@ Shader "Relic/RelicLit"
                 float fogFactor : TEXCOORD5;
             };
 
-            float Hash3(float3 p)
+            #if defined(_RELIC_DIRT)
+            half3 TriplanarWeights(float3 normalOS)
             {
-                p = frac(p * 0.3183099 + 0.1);
-                p *= 17.0;
-                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+                half3 weight = pow(abs(normalOS), 4.0);
+                return weight / (weight.x + weight.y + weight.z);
             }
 
-            float ValueNoise(float3 x)
+            half4 SampleTriplanar(TEXTURE2D_PARAM(tex, texSampler), float3 p, half3 weight)
             {
-                float3 i = floor(x);
-                float3 f = frac(x);
-                f = f * f * (3.0 - 2.0 * f);
-                return lerp(
-                    lerp(lerp(Hash3(i + float3(0, 0, 0)), Hash3(i + float3(1, 0, 0)), f.x),
-                         lerp(Hash3(i + float3(0, 1, 0)), Hash3(i + float3(1, 1, 0)), f.x), f.y),
-                    lerp(lerp(Hash3(i + float3(0, 0, 1)), Hash3(i + float3(1, 0, 1)), f.x),
-                         lerp(Hash3(i + float3(0, 1, 1)), Hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
+                return SAMPLE_TEXTURE2D(tex, texSampler, p.zy) * weight.x
+                    + SAMPLE_TEXTURE2D(tex, texSampler, p.xz) * weight.y
+                    + SAMPLE_TEXTURE2D(tex, texSampler, p.xy) * weight.z;
             }
 
-            float Fbm(float3 p)
+            half3 SampleMudNormal(float3 p, half3 weight, float3 normalOS)
             {
-                return ValueNoise(p) * 0.55 + ValueNoise(p * 2.03) * 0.3 + ValueNoise(p * 4.07) * 0.15;
+                half3 nx = UnpackNormal(SAMPLE_TEXTURE2D(_MudNormal, sampler_MudNormal, p.zy));
+                half3 ny = UnpackNormal(SAMPLE_TEXTURE2D(_MudNormal, sampler_MudNormal, p.xz));
+                half3 nz = UnpackNormal(SAMPLE_TEXTURE2D(_MudNormal, sampler_MudNormal, p.xy));
+                // Each color channel perturbs along its projection plane in object space.
+                half3 slope = half3(0, nx.y, nx.x) * weight.x
+                    + half3(ny.x, 0, ny.y) * weight.y
+                    + half3(nz.x, nz.y, 0) * weight.z;
+                slope -= normalOS * dot(normalOS, slope);
+                return TransformObjectToWorldNormal(normalOS + slope * 0.5);
             }
+            #endif
 
             Varyings Vert(Attributes input)
             {
@@ -151,24 +171,35 @@ Shader "Relic/RelicLit"
                 half metallic = orm.b * _Metallic;
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv), _BumpScale);
 
-                // 污垢：遮罩给出厚度，噪声决定哪里先被擦掉，做出不规则的边缘
-                half2 dirt = SAMPLE_TEXTURE2D(_DirtMask, sampler_DirtMask, uv).rg * _DirtVisibility;
-                float3 noisePos = input.positionOS * _DirtNoiseScale;
-                half edgeNoise = Fbm(noisePos) * _DirtEdge;
-                half mudVis = smoothstep(edgeNoise, edgeNoise + (1.0 - _DirtEdge) + 1e-3, dirt.r);
-                half lightMud = saturate(1.0 - dirt.r + (Fbm(noisePos * 3.1 + 7.3) - 0.5) * 0.6);
-                half3 mudColor = lerp(_MudColorDark.rgb, _MudColorLight.rgb, lightMud);
-                half dustVis = saturate(dirt.g * _DustOpacity) * (1.0 - mudVis);
-
-                half3 albedo = lerp(lerp(baseColor.rgb, mudColor, mudVis), _DustColor.rgb, dustVis);
-                metallic = lerp(metallic, 0.0, max(mudVis, dustVis));
-                roughness = lerp(lerp(roughness, _MudRoughness, mudVis), _DustRoughness, dustVis);
-                normalTS = normalize(lerp(lerp(normalTS, half3(0, 0, 1), mudVis * 0.8),
-                    half3(0, 0, 1), dustVis * 0.3));
-
+                half3 geometricNormal = normalize(input.normalWS);
                 float3 bitangent = input.tangentWS.w * cross(input.normalWS, input.tangentWS.xyz);
                 half3x3 tangentToWorld = half3x3(input.tangentWS.xyz, bitangent, input.normalWS);
-                float3 normalWS = normalize(TransformTangentToWorld(normalTS, tangentToWorld));
+                half3 normalWS = normalize(TransformTangentToWorld(normalTS, tangentToWorld));
+                half3 albedo = baseColor.rgb;
+
+                #if defined(_RELIC_DIRT)
+                half2 dirt = SAMPLE_TEXTURE2D(_DirtMask, sampler_DirtMask, uv).rg;
+                float3 normalOS = TransformWorldToObjectNormal(geometricNormal);
+                half3 weights = TriplanarWeights(normalOS);
+                float3 mudPosition = input.positionOS * _MudTiling;
+                half height = SampleTriplanar(TEXTURE2D_ARGS(_MudHeight, sampler_MudHeight), mudPosition, weights).r;
+                half threshold = _MudVisibleMin + lerp(0.07, 0.0, height);
+                half mudCover = smoothstep(threshold, threshold + 0.012, dirt.r) * _DirtVisibility;
+                half edge = 1.0 - smoothstep(threshold + 0.012, threshold + 0.065, dirt.r);
+                half3 earth = SampleTriplanar(TEXTURE2D_ARGS(_MudAlbedo, sampler_MudAlbedo), mudPosition, weights).rgb;
+                earth = lerp(dot(earth, half3(0.2126, 0.7152, 0.0722)).xxx, earth, 0.60);
+                earth *= _MudTint.rgb * (1.25 - 0.20 * edge);
+                half grain = SampleTriplanar(TEXTURE2D_ARGS(_DustGrain, sampler_DustGrain),
+                    input.positionOS * _DustTiling, weights).r;
+                half dustFade = smoothstep(_DustVisibleMin, max(0.25, _DustVisibleMin + 0.001), dirt.g);
+                half dust = saturate(dirt.g * lerp(0.35, 0.85, grain)) * dustFade
+                    * _DirtVisibility * (1.0 - mudCover);
+                albedo = lerp(lerp(albedo, earth, mudCover), _DustColor.rgb, dust);
+                metallic *= 1.0 - saturate(mudCover + dust);
+                roughness = lerp(roughness, 0.95, saturate(mudCover + dust));
+                normalWS = lerp(normalWS, SampleMudNormal(mudPosition, weights, normalOS), mudCover);
+                normalWS = normalize(lerp(normalWS, geometricNormal, 0.30 * dust));
+                #endif
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
@@ -186,11 +217,22 @@ Shader "Relic/RelicLit"
                 surface.smoothness = 1.0 - roughness;
                 surface.normalTS = normalTS;
                 surface.emission = _EmissionColor.rgb;
+                #if defined(_RELIC_DIRT)
+                float bandDistance = abs(dot(input.positionOS, _CompletionShine.xyz) - _CompletionShine.w);
+                half shine = (1.0 - smoothstep(0.006, 0.04, bandDistance)) * _CompletionShineStrength;
+                surface.emission += shine * half3(0.31, 0.205, 0.10);
+                #endif
                 surface.occlusion = 1.0;
                 surface.alpha = 1.0;
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
+                #if defined(_RELIC_DIRT)
+                float distanceToHit = distance(input.positionWS, _BrushRing.xyz);
+                float pixel = max(fwidth(distanceToHit), 1e-6);
+                half ring = 1.0 - smoothstep(pixel * 0.5, pixel * 1.5, abs(distanceToHit - _BrushRing.w));
+                color.rgb = lerp(color.rgb, half3(1.0, 0.871, 0.631), ring * _BrushRingOpacity);
+                #endif
                 color.a = 1.0;
                 return color;
             }

@@ -13,7 +13,8 @@
 | 工作台 | 横向木纹台面，近处铺网格修复垫，远处渐入暖暗色 | `RelicWorkbench.mat`、`RelicPropMat.mat` |
 | 软垫 | 带几何缝线的本白棉布环形软垫，拼接关缩放为 0.75 倍 | `RelicPropCushion.fbx`、`RelicCushion.mat` |
 | 托盘毡垫 | 拼接关两片暖灰毛毡托盘 | `RelicFelt.mat` |
-| 脏迹 | 青铜簋使用泥垢 / 浮尘双层贴图（§5.1） | `Assets/Art/Relic/Textures/Relics/RelicBronzeGui_Dirt.png` |
+| 脏迹 | 青铜簋上是明亮暖黄土和有疏密的白灰。刷过后直接露出青铜，完成时器底到口沿扫过一道暖光 | `RelicBronzeGui_Dirt.png`、`RelicMud_*.png`、`RelicDust_Grain.png` |
+| 软毛刷与刷屑 | 写实 2D 刷子的毛尖跟随光标，大小随落点深度变化，按下时软影收近；土块和灰团顺着笔迹方向飞出 | `RelicUIBrush.png`、`RelicUIBrushShadow.png`、`RelicDebris_*.png` |
 | 照明 | 暖白台灯软阴影、冷色轮廓光、镜头补光、三色环境光和摄影棚 HDRI 反射，启用 Neutral 色调映射与轻暗角 | `Scene_03`、`Relic_VolumeProfile.asset`、`RelicEnvStudio.hdr` |
 | 界面 | 纯色底 + 默认字体 | `RelicHUD.prefab` |
 | 音效 | 清洁关单层循环摩挲声，音量随刷速变化 | `Assets/Audio/Relic/RelicScrub.wav` |
@@ -40,8 +41,8 @@
 | 托盘毛毡 | 暖灰 `#4B4741` |
 | 背景墙 | 暖米白 `#CFC6B5`（虚化压暗后约 `#6E665A`） |
 | 界面 | 宣纸米黄 `#EDE3CC`，墨色文字 `#2B2520`，印章红点缀 `#A63A2B` |
-| 泥垢 | 土黄到褐色 `#9A7444` → `#5C4128` |
-| 浮尘 | 灰白 `#A49C8E` |
+| 泥垢 | 暖黄土，受光处约 `#A88A5C` |
+| 浮尘 | 浅暖灰 `#C9C4B8` |
 
 ## 3. 目录规划
 
@@ -77,7 +78,7 @@
 
 Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCollider）、Remapped Materials 指向 `Assets/Art/Relic/Materials/` 下的同名材质。
 
-材质全部用 `Relic/RelicLit`（见 `Gameplay.md` §4.1）。器物材质读三张贴图，场景物件只用颜色 + 粗糙度倍数，金属度倍数 0。
+器物和场景表面使用 `Relic/RelicLit`（见 `Gameplay.md` §4.1）。刷屑 Billboard 使用 URP Particles/Unlit。
 
 ## 5. 资产清单
 
@@ -87,7 +88,6 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 |---|---|---|---|
 | 青铜簋脏迹贴图 `RelicBronzeGui_Dirt.png` | 贴图 | Blender 5.0 后台读取 FBX 第一套 UV 和模型表面，按三角形重心坐标写入贴图 | 2048²，8 bit RGB，线性，R = 泥垢厚度，G = 浮尘厚度，B = 0。UV 岛外扩 16 px。Unity 使用双线性、Clamp、关闭 Mip Maps 和 sRGB，PC 使用 BC7 |
 | 刷擦声 `RelicScrub.wav` | 音效 | NumPy / SciPy，固定种子 160611。对白噪声积分得到布朗噪声，串联二阶 Butterworth 高通 150 Hz 与低通 1.2 kHz，再用 0.5–2 Hz 平滑随机振幅调制，深度 ±15% | 生成 3.3 秒，最后 0.3 秒等功率交叉淡入开头，保留 3 秒循环。单声道 44.1 kHz / 16 bit PCM，RMS −24.00 dBFS，峰值 −12.32 dBFS |
-| 刷屑颗粒 | 粒子 | Unity Billboard，使用 URP 的 `ParticlesUnlit.mat` 和发射颜色 | 泥垢 `#7A5A36`，浮尘 `#B0A898`；粒径 2–5 mm，存活 0.6–1 秒，受重力和世界碰撞影响，末端尺寸缩至 60% |
 
 **青铜簋脏迹生成参数**
 
@@ -100,7 +100,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 碗内底 | 向上可从碗口看到，`h < 0.40`、`nz > 0.30`。主片中心 (−0.6, −1.0) cm，基准半径 7.7 cm，以 5 cm 噪声径向扰动 ±1.5 cm，边缘渐变 1.2 cm。主片内部厚度 0.5–1.0，厚区偏向 (−3.5, −2.8) cm，叠加 5 cm 和 2.8 cm 噪声。主片沿用通过分布验收的底图，旧泥点区域在极坐标下插值过渡。种子 642 从 3–6 个中抽取 3 个泥点，中心依次为 (2.1, 8.6)、(−8.7, 3.6)、(9.2, 1.4) cm，直径 1.0、1.8、1.5 cm，厚度 0.48、0.69、0.89。轮廓各自旋转并调整长宽比，用尺度为半径 75% 的空间噪声（种子 603–605）扰动 |
 | 浮尘与底面 | 浮尘从 `nz = 0.40–0.423` 渐入。口沿层在 `h = 0.915–0.950`、半径 10.2–11.2 cm 渐入，弧段中心 −20° / 143°，半宽 85° / 17°；边缘距离叠加尺度 3.6 cm（种子 481）和 1.6 cm（种子 512）的平滑空间噪声，跨 1.6 cm 渐变。厚度也由这两组噪声调制。其余表面保留底图浮尘，泥垢处不叠浮尘。两层在 `nz < -0.30` 时均为零 |
 
-预览中泥色按厚度在 `#B08850` 到 `#5C4128` 之间插值，不透明度 0.35–1，边缘渐隐。浮尘色 `#A49C8E`，不透明度 0.45。四个视角和通道图存于 `ArtSource/Relic/Preview/`，定稿预览的文件名均带 `_v3`。
+脏迹分布的四个参考视角和通道图存于 `ArtSource/Relic/Preview/`，分布预览的文件名均带 `_v3`。
 
 在 1,178,242 个模型 UV 表面像素上统计，泥垢 > 0.2 占 **18.46%**，浮尘 > 0.2 占 **10.68%**，两层均 < 0.05 占 **68.39%**。外壁有 3 块埋土，碗内底有 1 片积土和 3 个不同形状的散落泥点。外壁凹槽泥垢保留约 39% 覆盖。以 `h > 0.955`、`nz > 0.55`、半径 > 10.6 cm 的口沿顶面计，浮尘覆盖 **58.76%**。
 
@@ -113,16 +113,16 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 木台面纹理 `RelicPropWood_Albedo.png` | 2D | **已接入**，GPT（§6.3） | 1024²，四方连续，补齐第六道板缝，平均色 `#8A6A4A` |
 | 修复垫 `RelicPropMat_Albedo.png` | 2D | **已接入**，GPT（§6.4） | 2048 × 1024，底色 `#5F7466`，40 列网格；铺在台面上 0.9 × 0.45 m 的面片 |
 | 环形软垫 `RelicPropCushion.fbx` | 3D | **已接入**，Blender 5.0 | 外径 22 cm、内径 10 cm、高 4 cm，底面中心原点，2816 三角面；拼接关 0.75 倍 |
-| 泥土 PBR 贴图 `RelicMud_Albedo / _Normal / _Height.png` | 贴图 | 从 Poly Haven 下载（CC0），选干裂泥土 / 干土类 | 1K–2K，四方连续；在 `RelicLit` 里按物体空间三面投影使用 |
-| 浮尘颗粒 `RelicDust_Grain.png` | 贴图 | 程序生成（噪点） | 512²，四方连续，灰度 |
-| 刷子圆环 | 贴图 | 程序生成 | 256²，透明底细圆环，贴在器物表面显示刷子大小 |
-| 碎屑颗粒 `RelicDebris_Mud.png` / `RelicDebris_Dust.png` | 贴图 | 程序生成 | 各 128²，透明底：泥块是几块不规则小土块的图集，浮尘是柔和的烟团 |
+| 泥土 PBR 贴图 `RelicMud_Albedo / _Normal / _Height.png` | 贴图 | **已接入**，Poly Haven Brown Mud Dry，Rob Tuytel（CC0） | 1K；OpenGL 法线，灰度高度拉满对比；三面投影每 10 cm 重复一次。 [来源](https://polyhaven.com/a/brown_mud_dry) |
+| 浮尘颗粒 `RelicDust_Grain.png` | 贴图 | **已接入**，程序叠加低频疏密、细颗粒 | 512²、线性灰度、四方连续；每 8 cm 重复一次 |
+| 写实刷子 `RelicUIBrush.png` / `RelicUIBrushShadow.png` | 2D Sprite | **已接入**，ImageGen 照片风格三选一（§6.6） | 512² 透明底，暖光来自右上方，毛亮处约 `#CFC3A8`。软影由同尺寸 alpha 轮廓模糊约 3% 得到 |
+| 碎屑颗粒 `RelicDebris_Mud.png` / `RelicDebris_Dust.png` | 贴图 | **已接入**，土块在 Blender 用 Brown Mud Dry 渲染，烟团由程序生成 | 土块 256²、2 × 2 图集，粒径 4–9 mm；烟团 128²，粒径 15 → 40 mm，最高不透明度 0.30；均为透明底 |
 | 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | **已接入**，Poly Haven Studio Small 08（CC0） | 1K 经纬图，Unity 导入为 Cubemap |
-| 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5） | 1024 × 512，九宫格，边距 64 px |
-| 中文字体 | 字体 | 下载霞鹜文楷（OFL 许可），连同许可证放进 `Fonts/` | — |
-| 软毛刷光标 `RelicUIToolBrush.png` | 2D | GPT（§6.6） | 256²，透明底，刷头在左上角（热点） |
+| 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5），由 Codex 出图并挑选 | 1024 × 512，九宫格边距 64 px，纸面压到约 `#D6C8A8` |
+| 按钮、进度条、印章 `RelicUIButton / Bar / Seal.png` | 2D | 按钮裁自面板纸面，其余程序生成 | 512 × 128 / 512 × 32 / 256² |
+| 中文字体 | 字体 | 霞鹜文楷 Lite v1.530 Medium（OFL 许可），连同许可证放进 `Fonts/` | 所有界面文字统一使用 |
 
-R1.7 分三张任务单：R1.7a 光照与环境（台灯、环境光与反射、后处理、木台面、修复垫、软垫），R1.7b 污垢与刷子，R1.7c 界面。台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。工具的 3D 模型等 R2 有多种工具时再做。
+R1.7 分三张任务单：R1.7a 光照与环境（台灯、环境光与反射、后处理、木台面、修复垫、软垫），R1.7b 污垢与刷子，R1.7c 界面。台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。清洁关使用带软影的写实 2D 刷子，其他工具随 R2 扩充。
 
 ## 6. 出图提示词（GPT）
 
@@ -155,13 +155,13 @@ Top-down orthographic texture, 2:1 aspect, filling the whole image edge to edge,
 ### 6.5 界面面板
 
 ```text
-A rectangular UI panel texture, 2:1 aspect, made of aged Chinese xuan paper: warm cream color around #EDE3CC with subtle fiber texture and slightly darker, softly irregular edges, a thin dark ink border line inset from the edge. Flat front view, even lighting, no shadow, no text, no seal, no decoration in the center so it can be stretched as a 9-slice panel. Transparent background outside the paper.
+Photorealistic scan of a single blank sheet of aged handmade Chinese xuan paper, 2:1 landscape rectangle, seen exactly from the front. Warm muted cream-beige, slightly darkened with age, medium brightness, visible fine plant fibers and very subtle uneven tone. Edges naturally worn and slightly irregular, a touch darker toward the edges. The center is clean and even so it can be stretched as a 9-slice panel. Flat even lighting, no perspective, no curl, no folds, no cast shadow. No border line, no text, no seal, no pattern, no decoration, not an illustration. Fully transparent background outside the paper.
 ```
 
-### 6.6 软毛刷光标
+### 6.6 刷子
 
 ```text
-A single game cursor icon, square, transparent background: a small conservator's soft-bristle brush with a round wooden handle, drawn at a 45-degree diagonal with the bristle tip at the top-left corner and the handle going to the bottom-right. Clean semi-realistic illustration, soft shading, thin dark outline so it reads on both light and dark backgrounds. No text, no shadow on the ground, nothing else in the image.
+Photorealistic cutout of a single small conservation brush on a fully transparent background, square 1:1. A compact round soft goat-hair brush used by museum restorers: natural off-white bristles with fine visible strands, gently tapered and slightly splayed at the tip, a little dusty from use; a narrow aged brass ferrule with a dull patina; a short slim handle of plain worn walnut wood with a matte finish. Realistic proportions: bristles about one third of the total length, handle slightly thicker than a pencil. Laid out diagonally, bristle tip at the top-left corner, handle end at the bottom-right corner, filling about 90% of the image, seen from slightly above. Lit by one warm desk lamp from the upper right, soft shading on the lower left side. Muted, desaturated, natural colors, medium-low brightness, no pure white. No outline, no cartoon or illustration style, no icon style, no cast shadow, no glow, no text, no hand, nothing else in the image. Use a slim subtly flared compact tuft with the brass band clearly separated from a warm dark walnut handle.
 ```
 
 ## 7. 定稿记录
@@ -174,6 +174,9 @@ A single game cursor icon, square, transparent background: a small conservator's
 | 2026-12-13 | 修复垫 | 原图 `RelicPropMat_01.png`，保留 2:1 构图和网格，校色后重采样 |
 | 2026-12-13 | 环形软垫 | `RelicPropCushion.fbx`，缝线凹痕与局部鼓起由网格造型，配本白棉布 `#8F846F` |
 | 2026-12-13 | 托盘毛毡 | `RelicFelt.mat`，暖灰 `#4B4741`，粗糙度倍数 1 |
+| 2026-12-15 | 污垢 | Brown Mud Dry 的 1K 颜色、OpenGL 法线、8 bit 线性高度；`RelicDust_Grain.png` 为程序生成的线性灰度贴图 |
+| 2026-12-15 | 写实刷子 | 原图 `ArtSource/Relic/Raw/RelicUIBrush_02.png`，用 ImageGen 按 §6.6 生成。三个候选贴进同一张游戏截图、刷身高 140 px 比较后采用 B。成品与软影 512²，同一毛尖 Pivot (0.13411, 0.89681)。对比见 `R1.7b_brush_options.png` |
+| 2026-12-15 | 刷屑 | `RelicDebris_Mud.png` 为四块干土图集，`RelicDebris_Dust.png` 为柔边灰团 |
 
 ## 修改日志
 
@@ -190,3 +193,7 @@ A single game cursor icon, square, transparent background: a small conservator's
 | 2026-12-13 | R1.7 拆成 a / b / c 三步；后景图暂缓（镜头俯视看不到墙）；木台面、修复垫提示词改为不出文字和数字、避免明显重复特征 |
 | 2026-12-13 | 接入聚光台灯、三色环境光、摄影棚反射与后处理，换用环形软垫并接入木纹台面和网格修复垫 |
 | 2026-12-13 | 提高台面粗糙度并用暖色线性雾压暗远处台面，软垫改为本白棉布，托盘改为暖灰毛毡 |
+| 2026-12-15 | R1.7b / R1.7c 定规格：泥土贴图选 `brown_mud_dry`，刷子由 2D 光标改为 3D 模型，补充界面素材和字体版本 |
+| 2026-12-15 | 接入三面投影泥土与浮尘、受光软毛刷和贴面范围环，分别接入土块与灰团粒子 |
+| 2026-12-15 | 清洁关换用短胖手绘刷子图标，调亮泥土并利落刷除，放大扫出的土块与灰团，完成时加入暖色扫光 |
+| 2026-12-15 | 换用写实羊毛刷；接入随距离变化的大小和按压软影，降低范围环亮度 |

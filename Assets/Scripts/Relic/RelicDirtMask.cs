@@ -13,6 +13,12 @@ public class RelicDirtMask : MonoBehaviour
     private static readonly int InitialDirtId = Shader.PropertyToID("_InitialDirt");
     private static readonly int DirtMaskId = Shader.PropertyToID("_DirtMask");
     private static readonly int DirtVisibilityId = Shader.PropertyToID("_DirtVisibility");
+    private static readonly int BrushRingId = Shader.PropertyToID("_BrushRing");
+    private static readonly int BrushRingOpacityId = Shader.PropertyToID("_BrushRingOpacity");
+    private static readonly int MudVisibleMinId = Shader.PropertyToID("_MudVisibleMin");
+    private static readonly int DustVisibleMinId = Shader.PropertyToID("_DustVisibleMin");
+    private static readonly int CompletionShineId = Shader.PropertyToID("_CompletionShine");
+    private static readonly int CompletionShineStrengthId = Shader.PropertyToID("_CompletionShineStrength");
     private static readonly int MaskTexId = Shader.PropertyToID("_MaskTex");
     private static readonly int BrushStartId = Shader.PropertyToID("_BrushStart");
     private static readonly int BrushEndId = Shader.PropertyToID("_BrushEnd");
@@ -26,7 +32,8 @@ public class RelicDirtMask : MonoBehaviour
     [SerializeField, Min(0f)] private float mudWeight = 1f;
     [SerializeField, Min(0f)] private float dustWeight = 0.25f;
     [SerializeField, Min(0.05f)] private float readbackInterval = 0.1f;
-    [SerializeField, Min(0.01f)] private float fadeDuration = 1f;
+    [SerializeField, Min(0.01f)] private float fadeDuration = 0.4f;
+    [SerializeField, Min(0.01f)] private float shineDuration = 0.8f;
 
     private Renderer target;
     private RenderTexture mask;
@@ -42,7 +49,14 @@ public class RelicDirtMask : MonoBehaviour
     private int resetVersion;
     private float nextReadback;
     private float visibility = 1f;
-    private bool fading;
+    private int mudVisibleMin;
+    private int dustVisibleMin;
+    private int subMeshes;
+    private Vector3 shineAxis;
+    private float shineMin;
+    private float shineMax;
+    private float completionElapsed = -1f;
+    private bool brushRingVisible;
 
     public float RemovedRatio { get; private set; }
 
@@ -51,6 +65,18 @@ public class RelicDirtMask : MonoBehaviour
     private void Awake()
     {
         target = GetComponentInChildren<Renderer>();
+        subMeshes = target.sharedMaterials.Length;
+        Material material = target.sharedMaterial;
+        mudVisibleMin = Mathf.CeilToInt(material.GetFloat(MudVisibleMinId) * 255f);
+        dustVisibleMin = Mathf.CeilToInt(material.GetFloat(DustVisibleMinId) * 255f);
+        shineAxis = target.transform.InverseTransformDirection(transform.up);
+        Bounds bounds = target.localBounds;
+        float center = Vector3.Dot(bounds.center, shineAxis);
+        float extent = Vector3.Dot(bounds.extents,
+            new Vector3(Mathf.Abs(shineAxis.x), Mathf.Abs(shineAxis.y), Mathf.Abs(shineAxis.z)));
+        const float shineMargin = 0.04f;
+        shineMin = center - extent - shineMargin;
+        shineMax = center + extent + shineMargin;
         paintMaterial = new Material(paintShader) { hideFlags = HideFlags.HideAndDontSave };
         commands = new CommandBuffer { name = "RelicDirtMask" };
         block = new MaterialPropertyBlock();
@@ -88,7 +114,8 @@ public class RelicDirtMask : MonoBehaviour
         initialAmount = 0;
         RemovedRatio = 0f;
         visibility = 1f;
-        fading = false;
+        completionElapsed = -1f;
+        SetBrushRing(default, 0f, false, false);
         changed = true;
         nextReadback = Time.time;
         ApplyToRenderer();
@@ -121,19 +148,32 @@ public class RelicDirtMask : MonoBehaviour
         int x = Mathf.Clamp(Mathf.FloorToInt(uv.x * mask.width), 0, mask.width - 1);
         int y = Mathf.Clamp(Mathf.FloorToInt(uv.y * mask.height), 0, mask.height - 1);
         Color32 pixel = samples[y * mask.width + x];
-        return new Vector2(pixel.r / 255f, pixel.g / 255f);
+        return new Vector2(pixel.r >= mudVisibleMin ? pixel.r / 255f : 0f,
+            pixel.g >= dustVisibleMin ? pixel.g / 255f : 0f);
     }
 
-    public void FadeOutRemaining()
+    public void PlayCompletionEffect()
     {
-        fading = true;
+        completionElapsed = 0f;
+    }
+
+    public void SetBrushRing(Vector3 center, float radius, bool visible, bool pressed)
+    {
+        if (!target || (!visible && !brushRingVisible)) return;
+        brushRingVisible = visible;
+        target.GetPropertyBlock(block);
+        block.SetVector(BrushRingId, new Vector4(center.x, center.y, center.z, radius));
+        block.SetFloat(BrushRingOpacityId, visible ? (pressed ? 0.5f : 0.3f) : 0f);
+        target.SetPropertyBlock(block);
     }
 
     private void Update()
     {
-        if (fading && visibility > 0f)
+        if (completionElapsed >= 0f)
         {
-            visibility = Mathf.MoveTowards(visibility, 0f, Time.deltaTime / fadeDuration);
+            completionElapsed += Time.deltaTime;
+            visibility = 1f - Mathf.Clamp01(completionElapsed / fadeDuration);
+            if (completionElapsed >= fadeDuration + shineDuration) completionElapsed = -1f;
             ApplyToRenderer();
         }
 
@@ -170,8 +210,8 @@ public class RelicDirtMask : MonoBehaviour
         {
             if (pixel.b < 128) continue;
 
-            mud += pixel.r;
-            dust += pixel.g;
+            if (pixel.r >= mudVisibleMin) mud += pixel.r;
+            if (pixel.g >= dustVisibleMin) dust += pixel.g;
         }
 
         double remaining = mud * (double)mudWeight + dust * (double)dustWeight;
@@ -199,7 +239,6 @@ public class RelicDirtMask : MonoBehaviour
 
     private void DrawInUvSpace(int pass)
     {
-        int subMeshes = target.sharedMaterials.Length;
         for (int i = 0; i < subMeshes; i++)
             commands.DrawRenderer(target, paintMaterial, i, pass);
     }
@@ -215,6 +254,10 @@ public class RelicDirtMask : MonoBehaviour
         target.GetPropertyBlock(block);
         block.SetTexture(DirtMaskId, display);
         block.SetFloat(DirtVisibilityId, visibility);
+        float shineProgress = Mathf.Clamp01((completionElapsed - fadeDuration) / shineDuration);
+        float height = Mathf.Lerp(shineMin, shineMax, shineProgress);
+        block.SetVector(CompletionShineId, new Vector4(shineAxis.x, shineAxis.y, shineAxis.z, height));
+        block.SetFloat(CompletionShineStrengthId, completionElapsed >= fadeDuration ? 1f : 0f);
         target.SetPropertyBlock(block);
     }
 }

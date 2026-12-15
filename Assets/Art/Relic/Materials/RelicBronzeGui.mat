@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: feca634575774c648deb44a330f058fa, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _RELIC_DIRT
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -35,22 +36,37 @@ Material:
         m_Texture: {fileID: 2800000, guid: 8f423023bc0e4b6291d85b83f8ec1482, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MudAlbedo:
+        m_Texture: {fileID: 2800000, guid: 60a109707febb3a2836ae39edef866e7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MudNormal:
+        m_Texture: {fileID: 2800000, guid: e6be3d42fe5aef6325ba6cff05febda0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MudHeight:
+        m_Texture: {fileID: 2800000, guid: 17f127f7cb20cda808f13f5dc692d467, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DustGrain:
+        m_Texture: {fileID: 2800000, guid: e47a5854b8e38354f47e95ca534a0d89, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Roughness: 1
     - _Metallic: 1
     - _BumpScale: 1
     - _DirtVisibility: 1
-    - _DirtNoiseScale: 60
-    - _DirtEdge: 0.5
-    - _DustOpacity: 0.75
-    - _MudRoughness: 0.95
-    - _DustRoughness: 0.85
+    - _RelicDirt: 1
+    - _MudTiling: 10
+    - _MudVisibleMin: 0.25
+    - _DustVisibleMin: 0.1
+    - _DustTiling: 12.5
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _MudColorLight: {r: 0.6039216, g: 0.4549020, b: 0.2666667, a: 1}
-    - _MudColorDark: {r: 0.3607843, g: 0.2549020, b: 0.1568627, a: 1}
-    - _DustColor: {r: 0.6431373, g: 0.6117647, b: 0.5568627, a: 1}
+    - _MudTint: {r: 1, g: 0.96862745, b: 0.92156863, a: 1}
+    - _DustColor: {r: 0.7882353, g: 0.7686275, b: 0.7215686, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

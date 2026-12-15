@@ -51,7 +51,8 @@ MonoBehaviour:
   mudWeight: 1
   dustWeight: 0.25
   readbackInterval: 0.1
-  fadeDuration: 1
+  fadeDuration: 0.4
+  shineDuration: 0.8
 --- !u!1001 &4100000000000000011
 PrefabInstance:
   m_ObjectHideFlags: 0
