@@ -1,7 +1,7 @@
 # 文物修复 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_03.unity`　引擎：Unity 6000.3（URP、3D 物理、Input System）　平台：PC（鼠标 + 键盘），基准分辨率 1920 × 1080
-> 状态：**R1–R1.7c 完成**，下一步 R1.8 拼接操作与选关反馈。
+> 状态：**R1–R1.8 完成**。
 > 分工：Claude 负责设计和任务单，Codex 照任务单制作素材和实现（见 `AGENTS.md`）。
 
 ## 文档地图
@@ -38,7 +38,7 @@
 | R1.7a | 光照与环境：台灯阴影、环境光与反射、后处理、木台面、修复垫、环形软垫 | 完成 |
 | R1.7b | 污垢与刷子：一笔刷干净、写实刷子、完成扫光 | 完成 |
 | R1.7c | 界面（主菜单、修复中、修复完成）与完成展示 | 完成 |
-| R1.8 | 拼接操作：按键与清洁关一致，瓶子保持直立、只能水平转；选关悬停反馈 | 任务单已出 |
+| R1.8 | 拼接操作：按键与清洁关一致，瓶子保持直立、只能水平转；选关悬停反馈与结算暗影调整 | 完成 |
 | R2 | 清洁分层与工具：浮土 / 有害锈 / 包浆三层，不同工具去不同层，去掉不该去的扣"原真度" | 待设计 |
 | R3 | 拼接加深：手动旋转碎片、粘接剂、拼接顺序约束 | 待设计 |
 | R4 | 补配与全色：缺块用石膏补，调色补色 | 待设计 |
@@ -53,9 +53,9 @@
 
 | 操作 | 默认按键 | 在哪里改 |
 |---|---|---|
-| 捧起并自由旋转 | 左键点垫子上的器物可捧起。按住右键拖动或按 WASD / 方向键可捧起并旋转 | 各关 `Inspector` → `RelicInspector` 的 Lift Click / Rotate Hold / Look / Key Rotate |
+| 捧起并旋转 | 左键点垫子上的器物可捧起。按住右键拖动或按 WASD / 方向键可捧起并旋转。第二关只响应水平拖动和 A / D、左右方向键 | 各关 `Inspector` → `RelicInspector` 的 Lift Click / Rotate Hold / Look / Key Rotate / Horizontal Only |
 | 完成后旋转 | 左键或右键拖动；仍可用键盘与滚轮。自动回正后继续自转 | 两关的 `RelicInspector` |
-| 转到面前 | 修复中光标指向器物，按 F 或单击中键 | `RelicInspector` 的 Focus / Point |
+| 转到面前 | 修复中光标指向器物，按 F 或单击中键。第二关只转瓶身的水平朝向，镜头保持当前机位 | `RelicInspector` 的 Focus / Point |
 | 回正并回到本阶段的机位 | 空格 | `RelicInspector` 的 Reset |
 | 朝光标推近 / 逐步拉回初始机位 | 滚轮向上 / 向下 | `RelicInspector` 的 Zoom / Point |
 | 使用工具 | 左键，可与右键同时按 | 清洁关 `RelicCleanLevel` 的 Scrub，拼接关 `RelicAssemblyLevel` 的 Grab |
@@ -84,11 +84,12 @@
 | 规则 | 数值 / 说明 |
 |---|---|
 | 开局 | 瓶子碎成 8 块：底座留在垫子上，其余 7 块摊在两侧的托盘上，保持在瓶身上的朝向 |
-| 拿起 | 光标指着碎片时碎片微亮，按住左键拿起；拿着时碎片跟随光标，朝向始终与它在瓶身上的正确朝向一致 |
-| 拼上 | 光标离缺口中心不超过屏幕高度的 6%，且缺口朝向镜头（朝外方向与视线夹角小于约 78°）时碎片变绿，松手即装上 |
+| 拿起 | 光标指着碎片时碎片微亮，按住左键拿起，同时把瓶子捧到 `HoldPoint` 并保持在那里。碎片跟随光标，朝向与它在瓶身上的正确朝向一致 |
+| 拿着碎片转瓶 | 按住右键水平拖动，光标锁定并隐藏，碎片中心停在屏幕原位。松开右键时光标回到锁定前的位置。若先松开左键，则按锁定前的光标位置判定吸附 |
+| 拼上 | 光标离缺口中心不超过屏幕高度的 10%，且缺口朝向镜头（朝外方向与视线夹角约在 78° 以内）时，碎片变绿并用约 0.1 秒滑进缺口。松手装上，移出范围则滑回光标 |
 | 没拼上 | 松手时碎片 0.25 秒飞回托盘原位 |
 | 顺序 | 当前不限制拼装顺序 |
-| 进度 / 完成 | "已拼合 n/7 片"，全部装上即开始展示。器物仍在垫子上时，直接升到 `HoldPoint` |
+| 进度 / 完成 | 「已拼合 n/7 片」，全部装上即开始展示，可自由翻转 |
 
 玩家要做的是认出碎片属于哪个缺口，并把背面的缺口转到面前。碎片手动旋转放到 R3。
 
@@ -113,14 +114,15 @@
 |---|---|
 | `RelicGame` | 流程与计时；随状态激活 `MenuStage` 或所选关卡；通过重新加载场景实现重来、下一关、选关 |
 | `RelicLevel` | 关卡名、说明、进度、`LevelCamera`、`ShowcaseCamera` 和检视组件；`Begin`、`Complete` 用 `Prioritize()` 切换当前虚拟相机 |
-| `RelicInspector` | 捧起、镜头空间自由旋转与惯性、聚焦、回正、推拉和完成展示；操作移动当前检视所用的虚拟相机 |
+| `RelicInspector` | 捧起、自由或水平旋转与惯性、聚焦、回正、推拉和完成展示；控制检视虚拟相机与拼接光标锁定 |
 | `RelicInspectorSettings` | 两关共用的检视手感配置资产，保存转速、惯性、过渡时长和滚轮推拉参数 |
 | `RelicCleanLevel` | 清洁关：光标射线、笔迹、刷屑发射和完成判定。把同帧屏幕坐标、命中位置与按压状态交给刷子，按实际落点速度调节刷声 |
 | `RelicBrush` | 写实 2D 刷子与系统光标切换，按命中深度换算显示大小，绕毛尖摆动并过渡软影偏移 |
 | `RelicDirtMask` | 擦除、扩边、按材质下限回读统计及落点采样，驱动剩余脏迹淡出和完成扫光 |
-| `RelicAssemblyLevel` | 拼接关：碎片摆上托盘、悬停 / 拿起 / 跟随 / 判定吸附 / 放回 |
+| `RelicAssemblyLevel` | 拼接关：碎片摆上托盘、悬停、拿起并捧起瓶身、屏幕跟随与固定、吸附判定和过渡、装上或放回 |
 | `RelicShard` | 单块碎片：记住在器物上的正确位置和中心，提供摆放、飞回、装上、高亮 |
 | `UI/RelicHUD` | 显示主菜单、修复说明与 `RelicLevel.Progress`、延迟淡入的结算；按钮转给 `RelicGame` |
+| `UI/RelicMenuHover` | 关卡按钮用指针事件驱动名字、细线与场景器物渲染器的悬停过渡，面板隐藏时复位 |
 
 Shader（`Assets/Art/Relic/Shaders/`）：
 
@@ -194,12 +196,12 @@ RelicHUD               prefab 实例
 
 | 操作 | 实现 |
 |---|---|
-| 捧起 | 记住 `Pivot` 的放置位置和朝向。垫子上的器物可用左键点起，射线需命中 `Pivot` 下的碰撞体，且光标位于 UI 之外。点击只平移器物，朝向与镜头保持原样。拖动、按键或聚焦也能捧起，均用 0.25 秒平滑移到 `HoldPoint`。首次手动翻转的角度在托起后半段逐渐应用。清洁关等捧起完成且左键松开后，才接收下一次左键作为刷擦输入 |
-| 旋转 | `k = DegreesPerScreenHeight / Screen.height`，按 `AngleAxis(-dx × k, camera.up) × AngleAxis(dy × k, camera.right) × pivot.rotation` 累乘。键盘以每秒 120° 换算屏幕两轴增量，可以连续翻转到任意朝向 |
-| 惯性 | 用最近 3 帧的拖动角度和用时估算角速度，松手后按 `exp(-dt / InertiaTime)` 衰减，低于 1°/秒清零。正在刷或拿着碎片时立即清零；此时仍可拖动和按键旋转 |
-| 转到面前 | 光标射线命中 `Pivot` 下的碰撞体才生效。目标镜头为 `HoldPoint - camera.forward × FocusDistance`，用 `FromToRotation` 把命中世界法线旋向镜头。旋转用 Slerp，位置用 SmoothStep，可与捧起同时进行 |
+| 捧起 | 记住 `Pivot` 的放置位置和朝向。垫子上的器物可用左键点起，射线需命中 `Pivot` 下的碰撞体，且光标位于 UI 之外。点击只平移器物，朝向与镜头保持原样。拖动、按键、聚焦或拿起碎片均可触发同一个 0.25 秒动画，平滑移到 `HoldPoint`。首次手动翻转的角度在托起后半段逐渐应用。清洁关等捧起完成且左键松开后，才接收下一次左键作为刷擦输入 |
+| 旋转 | `k = DegreesPerScreenHeight / Screen.height`。自由旋转按 `AngleAxis(-dx × k, camera.up) × AngleAxis(dy × k, camera.right) × pivot.rotation` 累乘。启用 `horizontalOnly` 的关卡在修复中只取横向输入，绕世界 Y 轴累乘。键盘转速为每秒 120° |
+| 惯性 | 用最近 3 帧的拖动角度和用时估算角速度，松手后按 `exp(-dt / InertiaTime)` 衰减，低于 1°/秒清零。水平模式只记录横向拖动。正在刷或拿着碎片时立即清零，此时仍可拖动和按键旋转 |
+| 转到面前 | 光标射线命中 `Pivot` 下的碰撞体才生效。清洁关镜头推至 `HoldPoint - camera.forward × FocusDistance`，用 `FromToRotation` 把命中世界法线旋向镜头。拼接关把命中法线和朝向镜头的方向投影到水平面，用其夹角绕世界 Y 轴转，机位保持原样。旋转用 Slerp，可与捧起同时进行 |
 | 修复中回正 | 空格恢复放置朝向和修复机位，器物保持当前捧起状态 |
-| 展示 | 完成时把 `Pivot` 平滑移到 `HoldPoint` 并转正，Brain 同步混合到展示机位。随后绕世界 Y 轴加速自转。左键需重新按下且避开按钮才接手旋转，右键、键盘、滚轮沿用修复中的操作。F 和中键在展示中停用 |
+| 展示 | 完成时把 `Pivot` 平滑移到 `HoldPoint` 并转正，Brain 同步混合到展示机位。随后绕世界 Y 轴加速自转。两关均可用左键、右键或键盘自由旋转，左键需重新按下且避开按钮。滚轮仍可推拉，F 和中键停用 |
 | 展示回正 | 操作结束且惯性停下后等 3 秒，保留水平朝向，平滑去除倾斜并将相机退回展示机位。空格立刻开始同一过渡，完成后重新起转 |
 | 推拉 | 向上滚沿镜头到光标命中点的射线平移，没命中器物则朝旋转中心推进。命中点的屏幕位置保持在光标下。向下滚向初始机位退，剩余小于 1 mm 时吸回机位；镜头朝向和 FOV 固定 |
 
@@ -229,8 +231,9 @@ RelicHUD               prefab 实例
 
 - 正确位置：`RelicShard.Awake` 记下自己在器物根下的 localPosition / localRotation，以及渲染包围盒中心在器物根空间里的位置。
 - 开局：非底座碎片挂到关卡根下（托盘碎片保持原位），朝向设为正确朝向，中心对准托盘点后抬高到底部贴住托盘。
-- 拿着：过缺口中心、垂直于视线的平面与光标射线求交，碎片中心放到交点，朝向 = 器物当前朝向 × 正确朝向。光标对准缺口时碎片正好嵌在缺口里。
-- 判定：缺口中心的屏幕坐标离光标 ≤ 6% 屏高，且缺口朝外方向（碎片中心的水平方向）与指向镜头的方向点积 ≥ 0.2；碎片在中轴上（如瓶口整块）时不判朝向。
+- 拿着：在 `CinemachineBrain` 更新后，用碎片显示位置的屏幕射线与经过缺口中心、垂直于镜头方向的平面求交。碎片中心放到交点，朝向等于器物当前朝向乘以正确朝向。
+- 右键：分别保存光标位置和碎片中心的屏幕位置。锁定期间用前者判定吸附，用后者显示碎片；松开右键时恢复光标，碎片从当前屏幕位置继续过渡。完成、切关或组件停用时释放光标锁定。
+- 判定与反馈：缺口中心离光标 ≤ 10% 屏高，且缺口朝外方向与指向镜头的方向点积 ≥ 0.2；中轴上的碎片跳过朝向判定。碎片显示位置在光标和缺口之间用约 0.1 秒平滑过渡，判定始终使用光标坐标。
 - 装上：挂回器物根，恢复记下的 local 位置和朝向。
 
 ---
@@ -242,16 +245,19 @@ RelicHUD               prefab 实例
 | 想调什么 | 在哪里 | 字段 | 当前值 |
 |---|---|---|---|
 | 旋转中心 / 捧起点 | 各关 `Inspector` → `RelicInspector` | Pivot / Hold Point | 放置中心高 0.138 m / 0.208 m，捧起点高 0.22 m / 0.25 m（关一 / 关二） |
-| 镜头机位 / 固定视野 / 裁剪面 | 各关 `LevelCamera` | Transform / Lens | FOV 关一 32°、关二 40°，Near 0.02 m、Far 20 m。初始机位下器物宽约占画面 1/3，垫子完整入画，不压左上说明面板。近看靠滚轮和 F |
+| 镜头机位 / 固定视野 / 裁剪面 | 各关 `LevelCamera` | Transform / Lens | FOV 关一 32°、关二 40°，Near 0.02 m、Far 20 m。初始机位下器物宽约占画面 1/3，垫子完整入画。两关均可用滚轮推近，关一也可用 F 推近 |
 | 鼠标 / 按键转速 / 惯性 | `RelicInspectorSettings` 资产 | Degrees Per Screen Height / Key Rotate Speed / Inertia Time | 180°/屏高 / 120°/秒 / 0.15 秒 |
 | 捧起 / 展示过渡 | 同上 | Lift Duration / Showcase Duration | 0.25 / 0.8 秒 |
 | 展示自转 | 同上 | Showcase Spin Speed / Ramp / Idle Delay | 12°/秒 / 1 秒 / 3 秒 |
 | 展示机位 | 各关 `ShowcaseCamera` | Transform / Lens | 关一 (0.13, 0.54, -1.08)，关二 (0.17, 0.66, -0.58)，朝向、FOV、裁剪面沿用各自 `LevelCamera` |
 | 展示镜头混合 | `RelicCameraBlends.asset` | LevelCamera → ShowcaseCamera | Ease In Out，0.8 秒，其余切换 Cut |
 | 主菜单机位 | `MenuStage/MenuCamera` | Transform / Lens | (0, 0.696, -1.132)，俯角 25°、FOV 32°，裁剪面 0.02–20 m；主相机背景与雾色均为 `#211B16` |
+| 选关悬停 | 两个关卡按钮上的 `RelicMenuHover` | `Duration` / `WarmEmission` / `DefaultLabel` | 0.15 秒；悬停器物暖光 RGB (0.10, 0.08, 0.045)，另一件器物底色乘 0.6；名字从 `#A8A8A8` 到白色，细线不透明度从 0.35 到 1 |
 | 结算淡入 | `RelicHUD` | Complete Delay / Complete Fade | 1.2 / 0.3 秒，淡入完成后开始接收点击 |
+| 结算暗影 | `RelicHUD` → `CompletePanel/RightShade` | RectTransform / Image | 51.3% 处由透明开始，62% 处不透明度约 0.65，约 66.9% 后保持 0.85 |
 | 转到面前 / 回正时长 | 同上 | Focus Duration / Reset Duration | 0.35 / 0.3 秒 |
-| 转到面前的距离 | 各关 `Inspector` → `RelicInspector` | Focus Distance | 关一 0.32 m、关二 0.5 m |
+| 水平旋转 | 各关 `Inspector` → `RelicInspector` | Horizontal Only | 仅关二修复中启用 |
+| 转到面前的距离 | 关一 `Inspector` → `RelicInspector` | Focus Distance | 0.32 m |
 | 滚轮推拉 | `RelicInspectorSettings` 资产 | Zoom In Fraction / Min Zoom Distance / Zoom Out Fraction | 0.2 / 0.1 m / 0.25 |
 | 台灯 | `DeskLamp` → Transform / Light | Position / Rotation / Color / Intensity / Spot Angle / Range | 位置 (0.55, 0.95, -0.75)，对准 (0, 0.15, -0.1)，高度角 43.2°；暖白 (1, 0.93, 0.82)，强度 2.5，外 / 内角 70° / 35°，范围 3 m |
 | 台灯阴影 | `DeskLamp` → Light | Shadow Type / Resolution / Strength / Bias / Normal Bias | Soft Shadows / High / 0.85 / 0.02 / 0.15 |
@@ -274,7 +280,7 @@ RelicHUD               prefab 实例
 | 刷子软影 | `RelicBrush` prefab | Hover Shadow Offset / Pressed Shadow Offset / Press Time / Shadow Alpha | (−14, −12) / (−4, −4) px（按 1080 屏高），0.05 秒过渡，黑色不透明度 0.30 |
 | 范围环 | `RelicDirtMask.SetBrushRing` | 悬停 / 按住不透明度 | 0.30 / 0.50 |
 | 完成扫光 | 青铜簋 prefab → `RelicDirtMask` | Shine Duration | 0.8 秒，脏迹淡出后开始 |
-| 吸附距离 | `Level2_CeladonVase_Assembly` → `RelicAssemblyLevel` | Snap Screen Ratio | 0.06 屏高 |
+| 吸附距离 / 滑动时长 | `Level2_CeladonVase_Assembly` → `RelicAssemblyLevel` | Snap Screen Ratio / `SnapDuration` | 0.10 屏高 / 0.1 秒 |
 | 缺口朝向要求 | 同上 | Min Facing | 0.2 |
 | 飞回时长 | 同上 | Return Duration | 0.25 秒 |
 | 高亮颜色 | 同上 | Hover Color / Snap Color | 暖黄 / 绿 |
@@ -320,6 +326,7 @@ RelicHUD               prefab 实例
 | 2026-12-15 | 界面选 B 极简，不做宣纸面板；保留红色印章 | 宣纸又亮又黄，和器物颜色接近，抢眼，也像常见的古风游戏界面 |
 | 2026-12-15 | 完成后器物不放回垫子，改为在左侧慢速自转展示，结算在右侧；让位靠镜头平移，器物不挪 | 让玩家欣赏修好的器物，获得成就感；挪动器物会离开台灯照亮的位置，停在空中则随便翻转都不会穿进桌面 |
 | 2026-12-15 | 接入三屏 HUD；扫光结束后淡入右侧结算；主菜单仅拆下腹部大片 | 结算与修复环节清楚分隔，保留展示时的器物细节；主菜单可以一眼看到待修复的缺口 |
+| 2026-12-15 | 两关沿用同一套按键，第二关修复中只允许水平转 | 拼接时瓶身需要保持直立 |
 
 ---
 
@@ -330,7 +337,7 @@ RelicHUD               prefab 实例
 | 已知 | 碎片 04、07 各带两小块不相连的碎屑（兽耳和衔环被切开），跟随所属碎片一起移动 |
 | 渲染 | `PC_RPAsset` 由附加光阴影渲染台灯投影。环境反射直接使用场景的 Custom HDRI，无需烘焙 |
 | 已知 | 青铜簋扉棱的窄侧面在慢转时会出现断续的细亮点，来自模型几何和法线，留到精修器物时处理 |
-| 下一步 | R1.8 拼接操作与选关反馈 |
+| 下一步 | 优化拼接判定与选关反馈 |
 
 ---
 

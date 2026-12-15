@@ -1150,7 +1150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   title: "\u9752\u74F7\u74F6 \xB7 \u62FC\u63A5"
-  instruction: "\u5de6\u952e\u62d6\u8d77\u788e\u7247\uff0c\u5bf9\u51c6\u7f3a\u53e3\uff0c\u53d8\u7eff\u677e\u624b\n\u53f3\u952e\u62d6\u52a8\u7ffb\u8f6c\u3000\u6eda\u8f6e\u63a8\u62c9\nF \u8f6c\u5230\u9762\u524d\u3000\u7a7a\u683c\u56de\u6b63"
+  instruction: "\u5de6\u952e\u62d6\u8d77\u788e\u7247\uff0c\u5bf9\u51c6\u7f3a\u53e3\uff0c\u53d8\u7eff\u677e\u624b\n\u53f3\u952e\u5de6\u53f3\u62d6\u52a8\u8f6c\u74f6\u3000\u6eda\u8f6e\u63a8\u62c9\nF \u8f6c\u5230\u9762\u524d\u3000\u7a7a\u683c\u56de\u6b63"
   levelCamera: {fileID: 300100102}
   showcaseCamera: {fileID: 307100011}
   inspector: {fileID: 300000046}
@@ -1163,7 +1163,7 @@ MonoBehaviour:
   - {fileID: 300000074}
   - {fileID: 300000076}
   - {fileID: 300000078}
-  snapScreenRatio: 0.06
+  snapScreenRatio: 0.1
   minFacing: 0.2
   returnDuration: 0.25
   hoverColor: {r: 0.22, g: 0.18, b: 0.1, a: 1}
@@ -1299,6 +1299,7 @@ MonoBehaviour:
   pivot: {fileID: 300000048}
   holdPoint: {fileID: 300100014}
   focusDistance: 0.5
+  horizontalOnly: 1
   liftClick:
     m_Name: LiftClick
     m_Type: 1
@@ -2232,6 +2233,50 @@ PrefabInstance:
       propertyPath: game
       value: 
       objectReference: {fileID: 300000081}
+    - target: {fileID: 4300000000000001181, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4300000000000001181, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[0]
+      value:
+      objectReference: {fileID: 1082237571}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.size
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[0]
+      value:
+      objectReference: {fileID: 307100027}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[1]
+      value:
+      objectReference: {fileID: 307100026}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[2]
+      value:
+      objectReference: {fileID: 307100025}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[3]
+      value:
+      objectReference: {fileID: 307100024}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[4]
+      value:
+      objectReference: {fileID: 307100023}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[5]
+      value:
+      objectReference: {fileID: 307100022}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[6]
+      value:
+      objectReference: {fileID: 307100021}
+    - target: {fileID: 4300000000000001182, guid: c242bf57f1ff430fa55939614dd2ab53, type: 3}
+      propertyPath: renderers.Array.data[7]
+      value:
+      objectReference: {fileID: 307100020}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12956,6 +13001,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4c2a022f7de743e6b2d6c8d073888593, type: 3}
   m_PrefabInstance: {fileID: 307100012}
   m_PrefabAsset: {fileID: 0}
+--- !u!23 &1082237571 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 4c2a022f7de743e6b2d6c8d073888593, type: 3}
+  m_PrefabInstance: {fileID: 307100012}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &307100014
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13136,6 +13186,46 @@ PrefabInstance:
 --- !u!4 &307100017 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4200000000000000002, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100027 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780652, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100026 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780649, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100025 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780662, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100024 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780659, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100023 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780664, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100022 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780421, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100021 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780418, guid: b464781837d54ba5b2fd746784edef49, type: 3}
+  m_PrefabInstance: {fileID: 307100016}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &307100020 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3281136342494780431, guid: b464781837d54ba5b2fd746784edef49, type: 3}
   m_PrefabInstance: {fileID: 307100016}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807

@@ -7,14 +7,17 @@ using UnityEngine.InputSystem;
 /// 光标离缺口足够近、缺口又朝着镜头时松手即拼上（碎片变绿表示能拼）；否则碎片回到托盘。碎片全部拼上即完成。
 /// 拿起时碎片保持它在器物上的正确朝向，所以玩家要做的是找对缺口，并把缺口转到面前。
 /// </summary>
+[DefaultExecutionOrder(110)]
 public class RelicAssemblyLevel : RelicLevel
 {
+    private const float SnapDuration = 0.1f;
+
     [Tooltip("拼好的器物根节点，碎片（RelicShard）都在它下面，摆的样子就是正确位置")]
     [SerializeField] private Transform relicRoot;
     [Tooltip("托盘上放碎片的点，按顺序分配给碎片")]
     [SerializeField] private Transform[] trayPoints = new Transform[0];
     [Tooltip("松手时光标离缺口多近能拼上（占屏幕高度的比例）")]
-    [SerializeField, Range(0.01f, 0.3f)] private float snapScreenRatio = 0.06f;
+    [SerializeField, Range(0.01f, 0.3f)] private float snapScreenRatio = 0.10f;
     [Tooltip("缺口要多正对镜头才能拼上：0 = 侧对也行，1 = 必须正对")]
     [SerializeField, Range(-1f, 1f)] private float minFacing = 0.2f;
     [Tooltip("没拼上时碎片飞回托盘的时长（秒）")]
@@ -34,6 +37,12 @@ public class RelicAssemblyLevel : RelicLevel
     private RelicShard held;
     private int looseTotal;
     private int placedCount;
+    private Vector2 lockedCursor;
+    private Vector2 displayedCenter;
+    private Vector2 slideFromOffset;
+    private float slideElapsed;
+    private bool wasSnapping;
+    private bool justUnlocked;
 
     public override float Progress => looseTotal > 0 ? (float)placedCount / looseTotal : 1f;
     public override string ProgressText => $"已拼合 {placedCount}/{looseTotal} 片";
@@ -46,6 +55,8 @@ public class RelicAssemblyLevel : RelicLevel
 
     private void OnDisable()
     {
+        Inspector.UnlockFragmentCursor();
+        Inspector.Busy = false;
         grab.Disable();
         point.Disable();
     }
@@ -69,41 +80,48 @@ public class RelicAssemblyLevel : RelicLevel
     {
         if (ViewCamera == null) return;
 
-        UpdateAssembly();
-        Inspector.Busy = held != null;
-    }
-
-    private void UpdateAssembly()
-    {
-        if (IsComplete)
-        {
-            SetHovered(null);
-            return;
-        }
+        if (IsComplete) return;
 
         Vector2 cursor = point.ReadValue<Vector2>();
-        Ray ray = ViewCamera.ScreenPointToRay(cursor);
-
         if (held == null)
         {
-            RelicShard over = PickShard(ray);
+            RelicShard over = PickShard(ViewCamera.ScreenPointToRay(cursor));
             SetHovered(over);
             if (over != null && grab.WasPressedThisFrame())
             {
                 held = over;
                 hovered = null;
+                displayedCenter = cursor;
+                slideFromOffset = Vector2.zero;
+                slideElapsed = SnapDuration;
+                wasSnapping = false;
+                Inspector.BeginLift();
             }
-            return;
         }
 
-        Vector3 target = held.TargetWorldCenter;
-        var plane = new Plane(-ViewCamera.transform.forward, target);
-        if (plane.Raycast(ray, out float enter))
-            held.SetPoseByCenter(ray.GetPoint(enter), held.TargetWorldRotation);
+        Inspector.Busy = held != null;
+        if (held == null) return;
 
-        bool canSnap = CanSnap(held, cursor);
-        held.SetHighlight(canSnap ? snapColor : hoverColor);
+        justUnlocked = false;
+        if (Inspector.IsRotating && Application.isFocused)
+        {
+            if (!Inspector.IsFragmentCursorLocked)
+            {
+                lockedCursor = cursor;
+                Inspector.LockFragmentCursor(cursor);
+            }
+        }
+        else if (Inspector.IsFragmentCursorLocked)
+        {
+            Inspector.UnlockFragmentCursor();
+            justUnlocked = true;
+        }
+
         if (grab.IsPressed()) return;
+
+        if (Inspector.IsFragmentCursorLocked || justUnlocked) cursor = lockedCursor;
+        bool canSnap = CanSnap(held, cursor);
+        Inspector.UnlockFragmentCursor();
 
         if (canSnap)
         {
@@ -117,6 +135,41 @@ public class RelicAssemblyLevel : RelicLevel
             held.ReturnToRest(returnDuration);
         }
         held = null;
+        Inspector.Busy = false;
+    }
+
+    // 用 Cinemachine 更新后的机位投影碎片，锁定和解锁时都沿用实际显示位置。
+    private void LateUpdate()
+    {
+        if (held == null) return;
+
+        bool locked = Inspector.IsFragmentCursorLocked;
+        Vector2 cursor = locked || justUnlocked ? lockedCursor : point.ReadValue<Vector2>();
+        bool canSnap = CanSnap(held, cursor);
+        held.SetHighlight(canSnap ? snapColor : hoverColor);
+        Vector3 target = held.TargetWorldCenter;
+        if (!locked)
+        {
+            if (canSnap != wasSnapping || justUnlocked)
+            {
+                slideFromOffset = displayedCenter - cursor;
+                slideElapsed = 0f;
+            }
+            else
+            {
+                slideElapsed = Mathf.Min(slideElapsed + Time.deltaTime, SnapDuration);
+            }
+
+            Vector2 targetOffset = canSnap ? (Vector2)ViewCamera.WorldToScreenPoint(target) - cursor : Vector2.zero;
+            float t = Mathf.SmoothStep(0f, 1f, slideElapsed / SnapDuration);
+            displayedCenter = cursor + Vector2.Lerp(slideFromOffset, targetOffset, t);
+            wasSnapping = canSnap;
+        }
+
+        Ray ray = ViewCamera.ScreenPointToRay(displayedCenter);
+        var plane = new Plane(-ViewCamera.transform.forward, target);
+        if (plane.Raycast(ray, out float enter))
+            held.SetPoseByCenter(ray.GetPoint(enter), held.TargetWorldRotation);
     }
 
     private RelicShard PickShard(Ray ray)

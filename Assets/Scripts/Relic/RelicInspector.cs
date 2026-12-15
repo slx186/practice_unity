@@ -10,6 +10,7 @@ public class RelicInspector : MonoBehaviour
     [SerializeField] private Transform pivot;
     [SerializeField] private Transform holdPoint;
     [SerializeField, Min(0.01f)] private float focusDistance = 0.32f;
+    [SerializeField] private bool horizontalOnly;
 
     [SerializeField] private InputAction liftClick = new InputAction("LiftClick", InputActionType.Button, "<Mouse>/leftButton");
     [SerializeField] private InputAction rotateHold = new InputAction("RotateHold", InputActionType.Button, "<Mouse>/rightButton");
@@ -54,8 +55,14 @@ public class RelicInspector : MonoBehaviour
     private int dragCount;
     private int dragIndex;
     private Vector2 angularVelocity;
+    private bool fragmentCursorLocked;
+    private Vector2 fragmentCursor;
 
     public bool IsHeld => lifted && liftElapsed >= settings.LiftDuration;
+    public bool IsRotating => rotateHold.IsPressed();
+    public bool IsFragmentCursorLocked => fragmentCursorLocked;
+
+    private bool LimitRotation => horizontalOnly && !showcasing;
 
     public bool Busy
     {
@@ -105,6 +112,7 @@ public class RelicInspector : MonoBehaviour
 
     private void OnDisable()
     {
+        UnlockFragmentCursor();
         liftClick.Disable();
         rotateHold.Disable();
         look.Disable();
@@ -133,6 +141,7 @@ public class RelicInspector : MonoBehaviour
 
     public void BeginShowcase(Transform showcaseCamera)
     {
+        UnlockFragmentCursor();
         // Cinemachine blends from the current repair-camera pose. Only the showcase camera moves now.
         controlCamera = showcaseCamera;
         cameraHome = showcaseCamera.position;
@@ -176,10 +185,7 @@ public class RelicInspector : MonoBehaviour
             {
                 BeginLift();
                 blendLiftRotation = false;
-                Vector3 targetCamera = holdPoint.position - controlCamera.forward * focusDistance;
-                Vector3 toCamera = (targetCamera - holdPoint.position).normalized;
-                Quaternion targetRotation = Quaternion.FromToRotation(hit.normal, toCamera) * pivot.rotation;
-                StartTransition(Transition.Focus, settings.FocusDuration, targetRotation, targetCamera);
+                FocusOn(hit);
             }
             else if (!lifted && liftClick.WasPressedThisFrame()
                 && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
@@ -204,8 +210,9 @@ public class RelicInspector : MonoBehaviour
         if (angles != Vector2.zero)
         {
             BeginLift();
-            Quaternion rotation = Quaternion.AngleAxis(-angles.x, controlCamera.up)
-                * Quaternion.AngleAxis(angles.y, controlCamera.right);
+            Quaternion rotation = LimitRotation
+                ? Quaternion.AngleAxis(-angles.x, Vector3.up)
+                : Quaternion.AngleAxis(-angles.x, controlCamera.up) * Quaternion.AngleAxis(angles.y, controlCamera.right);
             if (blendLiftRotation && liftElapsed < settings.LiftDuration)
                 liftRotation = rotation * liftRotation;
             else
@@ -297,10 +304,13 @@ public class RelicInspector : MonoBehaviour
 
     private Vector2 ReadRotation(float dt, bool dragging, Vector2 keyInput)
     {
+        if (LimitRotation)
+            keyInput = keyInput.x == 0f ? Vector2.zero : new Vector2(Mathf.Sign(keyInput.x), 0f);
         Vector2 keys = keyInput * (settings.KeyRotateSpeed * dt);
         if (dragging)
         {
             Vector2 drag = look.ReadValue<Vector2>() * (settings.DegreesPerScreenHeight / Mathf.Max(1, Screen.height));
+            if (LimitRotation) drag.y = 0f;
             if (!busy && dt > 0f)
             {
                 dragAngles[dragIndex] = drag;
@@ -346,7 +356,30 @@ public class RelicInspector : MonoBehaviour
         angularVelocity = Vector2.zero;
     }
 
-    private void BeginLift()
+    public void LockFragmentCursor(Vector2 cursor)
+    {
+        if (fragmentCursorLocked) return;
+        fragmentCursor = cursor;
+        fragmentCursorLocked = true;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    public void UnlockFragmentCursor()
+    {
+        if (!fragmentCursorLocked) return;
+        fragmentCursorLocked = false;
+        Cursor.lockState = CursorLockMode.None;
+        Mouse.current?.WarpCursorPosition(fragmentCursor);
+        Cursor.visible = true;
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused) UnlockFragmentCursor();
+    }
+
+    public void BeginLift()
     {
         if (lifted) return;
 
@@ -400,8 +433,27 @@ public class RelicInspector : MonoBehaviour
 
     private bool TryHitRelic(out RaycastHit hit)
     {
-        Ray ray = viewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
+        Vector2 cursor = fragmentCursorLocked ? fragmentCursor : point.ReadValue<Vector2>();
+        Ray ray = viewCamera.ScreenPointToRay(cursor);
         return Physics.Raycast(ray, out hit, viewCamera.farClipPlane) && hit.collider.transform.IsChildOf(pivot);
+    }
+
+    private void FocusOn(RaycastHit hit)
+    {
+        if (LimitRotation)
+        {
+            Vector3 normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up);
+            Vector3 toCamera = Vector3.ProjectOnPlane(controlCamera.position - holdPoint.position, Vector3.up);
+            float yaw = Vector3.SignedAngle(normal, toCamera, Vector3.up);
+            StartTransition(Transition.Focus, settings.FocusDuration,
+                Quaternion.AngleAxis(yaw, Vector3.up) * pivot.rotation, controlCamera.position);
+            return;
+        }
+
+        Vector3 targetCamera = holdPoint.position - controlCamera.forward * focusDistance;
+        Quaternion targetRotation = Quaternion.FromToRotation(hit.normal, (targetCamera - holdPoint.position).normalized)
+            * pivot.rotation;
+        StartTransition(Transition.Focus, settings.FocusDuration, targetRotation, targetCamera);
     }
 
     private void Zoom(bool zoomIn)
