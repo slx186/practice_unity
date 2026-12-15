@@ -15,6 +15,7 @@ public class RelicGame : MonoBehaviour
     public enum State { Menu, Playing, Completed }
 
     [SerializeField] private Camera viewCamera;
+    [SerializeField] private GameObject menuStage;
     [Tooltip("关卡，按选关顺序排列")]
     [SerializeField] private RelicLevel[] levels = new RelicLevel[0];
     [Tooltip("返回选关")]
@@ -42,8 +43,8 @@ public class RelicGame : MonoBehaviour
     /// <summary>把秒数格式化为 分:秒。</summary>
     public static string FormatTime(float seconds)
     {
-        int minutes = (int)(seconds / 60f);
-        return $"{minutes:00}:{seconds - minutes * 60f:00}";
+        int totalSeconds = Mathf.FloorToInt(seconds);
+        return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
     }
 
     private void Awake()
@@ -128,6 +129,7 @@ public class RelicGame : MonoBehaviour
     private void SetState(State state)
     {
         Current = state;
+        menuStage.SetActive(state == State.Menu);
         StateChanged?.Invoke();
     }
 }

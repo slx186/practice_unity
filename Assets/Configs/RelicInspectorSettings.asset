@@ -16,7 +16,10 @@ MonoBehaviour:
   inertiaTime: 0.15
   keyRotateSpeed: 120
   liftDuration: 0.25
-  settleDuration: 0.5
+  showcaseDuration: 0.8
+  showcaseSpinSpeed: 12
+  showcaseSpinRamp: 1
+  showcaseIdleDelay: 3
   focusDuration: 0.35
   resetDuration: 0.3
   zoomInFraction: 0.2

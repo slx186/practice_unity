@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
-/// <summary>捧起器物，在镜头空间自由旋转，并控制平移检视和放回。</summary>
+/// <summary>捧起器物，在镜头空间自由旋转，并控制平移检视和完成展示。</summary>
 [DefaultExecutionOrder(-50)]
 public class RelicInspector : MonoBehaviour
 {
@@ -23,10 +23,10 @@ public class RelicInspector : MonoBehaviour
     private const float StopSpeed = 1f;
     private const int DragSampleCount = 3;
 
-    private enum Transition { None, Focus, Reset, Settle }
+    private enum Transition { None, Focus, Reset, Showcase, Recenter }
 
     private Camera viewCamera;
-    private Transform levelCamera;
+    private Transform controlCamera;
     private Vector3 cameraHome;
     private Vector3 restPosition;
     private Quaternion restRotation;
@@ -42,7 +42,12 @@ public class RelicInspector : MonoBehaviour
     private Quaternion rotationTo;
     private Vector3 cameraFrom;
     private Vector3 cameraTo;
-    private Vector3 settleFrom;
+    private Vector3 showcaseFrom;
+    private bool showcasing;
+    private bool showcaseLeftDrag;
+    private bool spinning;
+    private float spinElapsed;
+    private float idleElapsed;
 
     private readonly Vector2[] dragAngles = new Vector2[DragSampleCount];
     private readonly float[] dragTimes = new float[DragSampleCount];
@@ -50,7 +55,7 @@ public class RelicInspector : MonoBehaviour
     private int dragIndex;
     private Vector2 angularVelocity;
 
-    public bool IsHeld => lifted && liftElapsed >= settings.LiftDuration && transition != Transition.Settle;
+    public bool IsHeld => lifted && liftElapsed >= settings.LiftDuration;
 
     public bool Busy
     {
@@ -114,9 +119,10 @@ public class RelicInspector : MonoBehaviour
     public void Bind(Camera camera, Transform virtualCamera)
     {
         viewCamera = camera;
-        if (levelCamera == null) cameraHome = virtualCamera.position;
-        levelCamera = virtualCamera;
-        levelCamera.position = cameraHome;
+        controlCamera = virtualCamera;
+        cameraHome = virtualCamera.position;
+        showcasing = false;
+        showcaseLeftDrag = false;
         pivot.SetPositionAndRotation(restPosition, restRotation);
         transition = Transition.None;
         lifted = false;
@@ -125,10 +131,18 @@ public class RelicInspector : MonoBehaviour
         Physics.SyncTransforms();
     }
 
-    public void PresentRest()
+    public void BeginShowcase(Transform showcaseCamera)
     {
-        settleFrom = pivot.position;
-        StartTransition(Transition.Settle, settings.SettleDuration, restRotation, cameraHome);
+        // Cinemachine blends from the current repair-camera pose. Only the showcase camera moves now.
+        controlCamera = showcaseCamera;
+        cameraHome = showcaseCamera.position;
+        showcaseFrom = pivot.position;
+        showcasing = true;
+        lifted = true;
+        blendLiftRotation = false;
+        liftElapsed = settings.LiftDuration;
+        showcaseLeftDrag = false;
+        StartTransition(Transition.Showcase, settings.ShowcaseDuration, restRotation, cameraHome);
     }
 
     private void LateUpdate()
@@ -145,6 +159,12 @@ public class RelicInspector : MonoBehaviour
 
     private void Step(float dt)
     {
+        if (showcasing)
+        {
+            StepShowcase(dt);
+            return;
+        }
+
         if (transition == Transition.None)
         {
             if (reset.WasPressedThisFrame())
@@ -156,7 +176,7 @@ public class RelicInspector : MonoBehaviour
             {
                 BeginLift();
                 blendLiftRotation = false;
-                Vector3 targetCamera = holdPoint.position - levelCamera.forward * focusDistance;
+                Vector3 targetCamera = holdPoint.position - controlCamera.forward * focusDistance;
                 Vector3 toCamera = (targetCamera - holdPoint.position).normalized;
                 Quaternion targetRotation = Quaternion.FromToRotation(hit.normal, toCamera) * pivot.rotation;
                 StartTransition(Transition.Focus, settings.FocusDuration, targetRotation, targetCamera);
@@ -172,7 +192,7 @@ public class RelicInspector : MonoBehaviour
 
         if (transition != Transition.None)
         {
-            if (transition != Transition.Settle) StepLift(dt);
+            StepLift(dt);
             StepTransition(dt);
             return;
         }
@@ -180,12 +200,12 @@ public class RelicInspector : MonoBehaviour
         float scroll = zoom.ReadValue<float>();
         if (Mathf.Abs(scroll) > 0.01f) Zoom(scroll > 0f);
 
-        Vector2 angles = ReadRotation(dt);
+        Vector2 angles = ReadRotation(dt, rotateHold.IsPressed(), keyRotate.ReadValue<Vector2>());
         if (angles != Vector2.zero)
         {
             BeginLift();
-            Quaternion rotation = Quaternion.AngleAxis(-angles.x, levelCamera.up)
-                * Quaternion.AngleAxis(angles.y, levelCamera.right);
+            Quaternion rotation = Quaternion.AngleAxis(-angles.x, controlCamera.up)
+                * Quaternion.AngleAxis(angles.y, controlCamera.right);
             if (blendLiftRotation && liftElapsed < settings.LiftDuration)
                 liftRotation = rotation * liftRotation;
             else
@@ -200,10 +220,85 @@ public class RelicInspector : MonoBehaviour
         }
     }
 
-    private Vector2 ReadRotation(float dt)
+    private void StepShowcase(float dt)
     {
-        Vector2 keys = keyRotate.ReadValue<Vector2>() * (settings.KeyRotateSpeed * dt);
-        if (rotateHold.IsPressed())
+        if (transition == Transition.Showcase)
+        {
+            StepTransition(dt);
+            return;
+        }
+
+        if (!liftClick.IsPressed())
+            showcaseLeftDrag = false;
+        else if (liftClick.WasPressedThisFrame())
+            showcaseLeftDrag = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
+
+        if (reset.WasPressedThisFrame())
+        {
+            RecenterShowcase();
+            return;
+        }
+
+        float scroll = zoom.ReadValue<float>();
+        bool scrolling = Mathf.Abs(scroll) > 0.01f;
+        bool dragging = showcaseLeftDrag || rotateHold.IsPressed();
+        Vector2 keys = keyRotate.ReadValue<Vector2>();
+        bool manual = dragging || scrolling || keys != Vector2.zero;
+
+        if (transition == Transition.Recenter)
+        {
+            if (!manual)
+            {
+                StepTransition(dt);
+                return;
+            }
+            transition = Transition.None;
+        }
+
+        if (scrolling) Zoom(scroll > 0f);
+        Vector2 angles = ReadRotation(dt, dragging, keys);
+        if (angles != Vector2.zero)
+        {
+            Quaternion turn = Quaternion.AngleAxis(-angles.x, controlCamera.up)
+                * Quaternion.AngleAxis(angles.y, controlCamera.right);
+            pivot.rotation = turn * pivot.rotation;
+        }
+
+        if (manual || angles != Vector2.zero || angularVelocity != Vector2.zero)
+        {
+            spinning = false;
+            idleElapsed = 0f;
+            return;
+        }
+
+        if (!spinning)
+        {
+            idleElapsed += dt;
+            if (idleElapsed >= settings.ShowcaseIdleDelay) RecenterShowcase();
+            return;
+        }
+
+        spinElapsed = Mathf.Min(spinElapsed + dt, settings.ShowcaseSpinRamp);
+        float speed = settings.ShowcaseSpinSpeed * (spinElapsed / settings.ShowcaseSpinRamp);
+        pivot.Rotate(Vector3.up, speed * dt, Space.World);
+    }
+
+    private void RecenterShowcase()
+    {
+        // Keep the world-up twist relative to the rest pose while removing tilt.
+        Quaternion relative = pivot.rotation * Quaternion.Inverse(restRotation);
+        float length = Mathf.Sqrt(relative.y * relative.y + relative.w * relative.w);
+        // At exactly 180 degrees of tilt every upright heading is equally close.
+        Quaternion yaw = length > 0.0001f
+            ? new Quaternion(0f, relative.y / length, 0f, relative.w / length)
+            : Quaternion.AngleAxis(relative.eulerAngles.y, Vector3.up);
+        StartTransition(Transition.Recenter, settings.ShowcaseDuration, yaw * restRotation, cameraHome);
+    }
+
+    private Vector2 ReadRotation(float dt, bool dragging, Vector2 keyInput)
+    {
+        Vector2 keys = keyInput * (settings.KeyRotateSpeed * dt);
+        if (dragging)
         {
             Vector2 drag = look.ReadValue<Vector2>() * (settings.DegreesPerScreenHeight / Mathf.Max(1, Screen.height));
             if (!busy && dt > 0f)
@@ -278,7 +373,7 @@ public class RelicInspector : MonoBehaviour
         transitionDuration = duration;
         rotationFrom = pivot.rotation;
         rotationTo = targetRotation;
-        cameraFrom = levelCamera.position;
+        cameraFrom = controlCamera.position;
         cameraTo = targetCamera;
     }
 
@@ -286,21 +381,20 @@ public class RelicInspector : MonoBehaviour
     {
         transitionElapsed = Mathf.Min(transitionElapsed + dt, transitionDuration);
         float t = transitionElapsed / transitionDuration;
-        levelCamera.position = Vector3.Lerp(cameraFrom, cameraTo, Ease(t));
+        controlCamera.position = Vector3.Lerp(cameraFrom, cameraTo, Ease(t));
 
-        if (transition == Transition.Settle)
-        {
-            // 先在高处转正，再落下，给倒置的器物留出空间。
-            pivot.rotation = Quaternion.Slerp(rotationFrom, restRotation, Ease(Mathf.Min(2f * t, 1f)));
-            pivot.position = Vector3.Lerp(settleFrom, restPosition, Ease(Mathf.Max(2f * t - 1f, 0f)));
-        }
-        else
-        {
-            pivot.rotation = Quaternion.Slerp(rotationFrom, rotationTo, Ease(t));
-        }
+        if (transition == Transition.Showcase)
+            pivot.position = Vector3.Lerp(showcaseFrom, holdPoint.position, Ease(t));
+
+        pivot.rotation = Quaternion.Slerp(rotationFrom, rotationTo, Ease(t));
 
         if (t < 1f) return;
-        if (transition == Transition.Settle) lifted = false;
+        if (showcasing)
+        {
+            spinning = true;
+            spinElapsed = 0f;
+            idleElapsed = 0f;
+        }
         transition = Transition.None;
     }
 
@@ -314,18 +408,18 @@ public class RelicInspector : MonoBehaviour
     {
         if (!zoomIn)
         {
-            Vector3 next = Vector3.Lerp(levelCamera.position, cameraHome, settings.ZoomOutFraction);
-            levelCamera.position = (next - cameraHome).sqrMagnitude < 0.000001f ? cameraHome : next;
+            Vector3 next = Vector3.Lerp(controlCamera.position, cameraHome, settings.ZoomOutFraction);
+            controlCamera.position = (next - cameraHome).sqrMagnitude < 0.000001f ? cameraHome : next;
             return;
         }
 
         Vector3 target = TryHitRelic(out RaycastHit hit) ? hit.point : pivot.position;
-        Vector3 offset = target - levelCamera.position;
+        Vector3 offset = target - controlCamera.position;
         float distance = offset.magnitude;
         if (distance <= settings.MinZoomDistance) return;
 
         float travel = Mathf.Min(distance * settings.ZoomInFraction, distance - settings.MinZoomDistance);
-        levelCamera.position += offset * (travel / distance);
+        controlCamera.position += offset * (travel / distance);
     }
 
     private static float Ease(float t) => Mathf.SmoothStep(0f, 1f, t);

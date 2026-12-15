@@ -19,19 +19,26 @@ public class RelicHUD : MonoBehaviour
     [SerializeField] private Text titleText;
     [SerializeField] private Text instructionText;
     [SerializeField] private Text progressText;
+    [SerializeField] private Image progressFill;
     [SerializeField] private Button restartButton;
     [SerializeField] private Button menuButton;
 
     [Header("修复完成")]
     [SerializeField] private GameObject completePanel;
-    [SerializeField] private Text completeText;
+    [SerializeField] private CanvasGroup completeGroup;
+    [SerializeField] private Text completeTitle;
+    [SerializeField] private Text completeTime;
     [SerializeField] private Button nextButton;
     [SerializeField] private Button completeRestartButton;
     [SerializeField] private Button completeMenuButton;
 
     [Header("文字格式")]
-    [Tooltip("{0} = 关卡名，{1} = 用时（分:秒）")]
-    [SerializeField] private string completeFormat = "{0}\n修复完成  用时 {1}";
+    [Tooltip("{0} = 用时（分:秒）")]
+    [SerializeField] private string completeFormat = "用时 {0}";
+    [SerializeField, Min(0f)] private float completeDelay = 1.2f;
+    [SerializeField, Min(0.01f)] private float completeFade = 0.3f;
+
+    private float completedAt;
 
     private void Awake()
     {
@@ -63,22 +70,45 @@ public class RelicHUD : MonoBehaviour
 
     private void Update()
     {
-        RelicLevel level = game.CurrentLevel;
-        if (level != null) progressText.text = level.ProgressText;
+        if (game.Current == RelicGame.State.Playing)
+        {
+            RefreshProgress(game.CurrentLevel);
+        }
+        else if (game.Current == RelicGame.State.Completed)
+        {
+            float progress = (Time.time - completedAt - completeDelay) / completeFade;
+            completeGroup.alpha = Mathf.Clamp01(progress);
+            // Gate pointer input without applying the disabled tint during the fade.
+            completeGroup.blocksRaycasts = progress >= 1f;
+        }
     }
 
     private void Refresh()
     {
         RelicGame.State state = game.Current;
         menuPanel.SetActive(state == RelicGame.State.Menu);
-        playPanel.SetActive(state != RelicGame.State.Menu);
+        playPanel.SetActive(state == RelicGame.State.Playing);
         completePanel.SetActive(state == RelicGame.State.Completed);
 
         RelicLevel level = game.CurrentLevel;
         if (level == null) return;
         titleText.text = level.Title;
         instructionText.text = level.Instruction;
-        completeText.text = string.Format(completeFormat, level.Title, RelicGame.FormatTime(game.ElapsedTime));
-        nextButton.gameObject.SetActive(game.HasNextLevel);
+        RefreshProgress(level);
+        if (state == RelicGame.State.Completed)
+        {
+            completedAt = Time.time;
+            completeTitle.text = level.Title;
+            completeTime.text = string.Format(completeFormat, RelicGame.FormatTime(game.ElapsedTime));
+            nextButton.gameObject.SetActive(game.HasNextLevel);
+            completeGroup.alpha = 0f;
+            completeGroup.blocksRaycasts = false;
+        }
+    }
+
+    private void RefreshProgress(RelicLevel level)
+    {
+        progressText.text = level.ProgressText;
+        progressFill.fillAmount = level.Progress;
     }
 }

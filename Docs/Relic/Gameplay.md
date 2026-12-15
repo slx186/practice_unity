@@ -1,7 +1,7 @@
 # 文物修复 · 玩法与技术
 
 > 场景：`Assets/Scenes/Scene_03.unity`　引擎：Unity 6000.3（URP、3D 物理、Input System）　平台：PC（鼠标 + 键盘），基准分辨率 1920 × 1080
-> 状态：**R1–R1.7b 完成**（基础机制、清洁重做、自由检视、刷擦音效、Cinemachine 镜头、左键捧起、光照与环境、污垢与刷子），下一步 R1.7c 界面。
+> 状态：**R1–R1.7c 完成**，下一步 R1.8 拼接操作与选关反馈。
 > 分工：Claude 负责设计和任务单，Codex 照任务单制作素材和实现（见 `AGENTS.md`）。
 
 ## 文档地图
@@ -37,7 +37,8 @@
 | R1.6c | 左键点击器物即可捧起 | 完成 |
 | R1.7a | 光照与环境：台灯阴影、环境光与反射、后处理、木台面、修复垫、环形软垫 | 完成 |
 | R1.7b | 污垢与刷子：一笔刷干净、写实刷子、完成扫光 | 完成 |
-| R1.7c | 界面：先出两版效果图由用户选定，再做面板、中文字体、进度条 | 任务单已出（`Tasks/R1.7c_UI.md`） |
+| R1.7c | 界面（主菜单、修复中、修复完成）与完成展示 | 完成 |
+| R1.8 | 拼接操作：按键与清洁关一致，瓶子保持直立、只能水平转；选关悬停反馈 | 任务单已出 |
 | R2 | 清洁分层与工具：浮土 / 有害锈 / 包浆三层，不同工具去不同层，去掉不该去的扣"原真度" | 待设计 |
 | R3 | 拼接加深：手动旋转碎片、粘接剂、拼接顺序约束 | 待设计 |
 | R4 | 补配与全色：缺块用石膏补，调色补色 | 待设计 |
@@ -53,8 +54,9 @@
 | 操作 | 默认按键 | 在哪里改 |
 |---|---|---|
 | 捧起并自由旋转 | 左键点垫子上的器物可捧起。按住右键拖动或按 WASD / 方向键可捧起并旋转 | 各关 `Inspector` → `RelicInspector` 的 Lift Click / Rotate Hold / Look / Key Rotate |
-| 转到面前 | 光标指向器物，按 F 或单击中键 | `RelicInspector` 的 Focus / Point |
-| 回正并回到初始机位 | 空格 | `RelicInspector` 的 Reset |
+| 完成后旋转 | 左键或右键拖动；仍可用键盘与滚轮。自动回正后继续自转 | 两关的 `RelicInspector` |
+| 转到面前 | 修复中光标指向器物，按 F 或单击中键 | `RelicInspector` 的 Focus / Point |
+| 回正并回到本阶段的机位 | 空格 | `RelicInspector` 的 Reset |
 | 朝光标推近 / 逐步拉回初始机位 | 滚轮向上 / 向下 | `RelicInspector` 的 Zoom / Point |
 | 使用工具 | 左键，可与右键同时按 | 清洁关 `RelicCleanLevel` 的 Scrub，拼接关 `RelicAssemblyLevel` 的 Grab |
 | 重来本关 | R，或右上角按钮 | Scene_03 → `RelicGame` 的 Restart |
@@ -64,7 +66,7 @@
 
 ### 2.2 流程
 
-选关（`Menu`）→ 修复中（`Playing`）→ 修复完成（`Completed`）。完成后器物转正、放回垫子，镜头回到初始机位，仍可再次捧起检视，完成面板提供"下一关 / 重来 / 选关"。重来、下一关、选关都会重新加载场景。
+主菜单（`Menu`）展示待修的青铜簋、青瓷瓶，点击器物或关卡名即可进入修复（`Playing`）。完成（`Completed`）时隐藏修复界面，器物在 0.8 秒内移到 `HoldPoint` 并转正，镜头同步右移。器物留在画面左侧缓慢自转，右侧用 0.3 秒淡入结算，从完成后 1.2 秒开始。结算提供「下一关 / 重来 / 选关」，最后一关显示后两项。R 和 Esc 在整个展示阶段可用。重来、下一关和选关重新加载场景并直接切换机位。
 
 ### 2.3 关卡一：青铜簋 · 除尘（清洁）
 
@@ -75,7 +77,7 @@
 | 刷子 | 半径 3 cm，内侧 95% 满力。满力每秒刷除泥垢 6、浮尘 12 个厚度单位。约 0.3 m/s 一笔擦净，约 0.6 m/s 快扫时厚泥会有少量残留 |
 | 反馈 | 土块和灰团顺着刷动方向散开。刷子随落点靠近变大，刷动时绕毛尖轻摆，按住左键时软影收近。三种表面沿用同一层轻柔摩挲声，刷得越快声音越响，停住或松手后淡出至静音 |
 | 进度 | 左上角显示「清理进度 xx%（目标 90%）」。只统计达到可见下限的泥垢和浮尘，按去掉的量除以初始总量。两层每单位厚度分别计 1 和 0.25 |
-| 完成 | 去除至少 90% 后弹出完成面板。残余脏迹在 0.4 秒内淡出，再由暖色柔光从器底扫向口沿，用时 0.8 秒 |
+| 完成 | 去除至少 90% 后开始展示。残余脏迹在 0.4 秒内淡出，接着用 0.8 秒把暖色柔光从器底扫向口沿，扫光结束后淡入结算 |
 
 ### 2.4 关卡二：青瓷瓶 · 拼接
 
@@ -86,7 +88,7 @@
 | 拼上 | 光标离缺口中心不超过屏幕高度的 6%，且缺口朝向镜头（朝外方向与视线夹角小于约 78°）时碎片变绿，松手即装上 |
 | 没拼上 | 松手时碎片 0.25 秒飞回托盘原位 |
 | 顺序 | 当前不限制拼装顺序 |
-| 进度 / 完成 | "已拼合 n/7 片"，全部装上即完成 |
+| 进度 / 完成 | "已拼合 n/7 片"，全部装上即开始展示。器物仍在垫子上时，直接升到 `HoldPoint` |
 
 玩家要做的是认出碎片属于哪个缺口，并把背面的缺口转到面前。碎片手动旋转放到 R3。
 
@@ -109,16 +111,16 @@
 
 | 脚本 | 职责 |
 |---|---|
-| `RelicGame` | 流程：选关 / 修复中 / 完成；激活所选关卡；重来、下一关、选关（重新加载场景，用静态字段记住要进的关）；本关用时 |
-| `RelicLevel` | 关卡基类，持有关卡名、说明、本关的 `CinemachineCamera` 和检视组件。`Begin` 将本关虚拟相机与用于射线检测的 `Main Camera` 交给检视组件，`Complete` 请求转正放回 |
-| `RelicInspector` | 捧起、镜头空间自由旋转与惯性、转到面前、回正和放回。推拉与观察过渡移动本关虚拟相机 |
+| `RelicGame` | 流程与计时；随状态激活 `MenuStage` 或所选关卡；通过重新加载场景实现重来、下一关、选关 |
+| `RelicLevel` | 关卡名、说明、进度、`LevelCamera`、`ShowcaseCamera` 和检视组件；`Begin`、`Complete` 用 `Prioritize()` 切换当前虚拟相机 |
+| `RelicInspector` | 捧起、镜头空间自由旋转与惯性、聚焦、回正、推拉和完成展示；操作移动当前检视所用的虚拟相机 |
 | `RelicInspectorSettings` | 两关共用的检视手感配置资产，保存转速、惯性、过渡时长和滚轮推拉参数 |
 | `RelicCleanLevel` | 清洁关：光标射线、笔迹、刷屑发射和完成判定。把同帧屏幕坐标、命中位置与按压状态交给刷子，按实际落点速度调节刷声 |
 | `RelicBrush` | 写实 2D 刷子与系统光标切换，按命中深度换算显示大小，绕毛尖摆动并过渡软影偏移 |
 | `RelicDirtMask` | 擦除、扩边、按材质下限回读统计及落点采样，驱动剩余脏迹淡出和完成扫光 |
 | `RelicAssemblyLevel` | 拼接关：碎片摆上托盘、悬停 / 拿起 / 跟随 / 判定吸附 / 放回 |
 | `RelicShard` | 单块碎片：记住在器物上的正确位置和中心，提供摆放、飞回、装上、高亮 |
-| `UI/RelicHUD` | 选关面板、修复中的说明与进度、完成面板；按钮转给 `RelicGame` |
+| `UI/RelicHUD` | 显示主菜单、修复说明与 `RelicLevel.Progress`、延迟淡入的结算；按钮转给 `RelicGame` |
 
 Shader（`Assets/Art/Relic/Shaders/`）：
 
@@ -130,7 +132,7 @@ Shader（`Assets/Art/Relic/Shaders/`）：
 ### 4.2 场景层级（Scene_03）
 
 ```
-Main Camera            Camera + AudioListener + CinemachineBrain（Cut，Late Update）
+Main Camera            Camera + AudioListener + CinemachineBrain（默认 Cut，Late Update）
   CameraFill             与镜头同向的无阴影方向光（强度 0.15）
 DeskLamp               画面外暖白聚光台灯，投射软阴影
 Rim Light              冷色方向轮廓光
@@ -138,6 +140,10 @@ PostProcessVolume      全局 Volume，使用 Relic_VolumeProfile
 Workbench              工作台根节点（世界 z = 1.2）
   Top                   木纹台面，5 × 5 m，顶面 y = 0
   RestorationMat        0.9 × 0.45 m 网格修复垫，中心世界坐标 (0, 0.001, -0.1)
+MenuStage              仅主菜单激活
+  MenuCamera              CinemachineCamera
+  MenuBronzeGui / BronzeCushion
+  MenuCeladonVase / VaseCushion
 Level1_BronzeGui_Clean   RelicCleanLevel
   Inspector              RelicInspector，位置 (0, 0, -0.175)
     Cushion              环形软垫，外径 22 cm、高 4 cm
@@ -145,6 +151,7 @@ Level1_BronzeGui_Clean   RelicCleanLevel
       RelicBronzeGui     prefab 实例，向下 0.10 m 落在垫子上
     HoldPoint            捧起点，本地 (0, 0.22, -0.2)，即世界 (0, 0.22, -0.375)：捧起时器物稍微移近镜头
   LevelCamera            CinemachineCamera，(0, 0.54, -1.08)，俯角 22°，FOV 32°（用户在编辑器中手调的取景）
+  ShowcaseCamera         完成展示机位
   BrushDebris            世界空间刷屑根节点
     MudDebris             土块 Billboard，落到台面后缩小消失
     DustDebris            薄灰 Billboard，跟随刷动方向飘开、淡出
@@ -156,6 +163,7 @@ Level2_CeladonVase_Assembly   RelicAssemblyLevel（默认不激活）
       RelicCeladonVase   prefab 实例，向下 0.18 m 落在垫子上
     HoldPoint            捧起点，世界位置 (0, 0.25, 0.1)
   LevelCamera            CinemachineCamera，(0, 0.66, -0.58)，俯角约 31.1°，看向 HoldPoint，FOV 40°
+  ShowcaseCamera         完成展示机位
   Tray                   两块毡垫 MatLeft / MatRight + 7 个放碎片的点 Slot1–7
 RelicGame              RelicGame（levels 按选关顺序）
 EventSystem            InputSystemUIInputModule
@@ -163,7 +171,7 @@ RelicBrush             独立 Overlay Canvas，排序 -1，由清洁关引用
 RelicHUD               prefab 实例
 ```
 
-运行时 `RelicGame.Awake` 隐藏两关。选关界面没有生效的虚拟相机，`Main Camera` 使用场景机位。选关后只激活当前关，由 `CinemachineBrain` 使用该关的 `LevelCamera`。关二默认不激活，首次激活时 `RelicInspector.Awake` 和本关碎片的 `RelicShard.Awake` 先于 `Begin` 执行。
+运行时 `RelicGame.Awake` 先隐藏两关。主菜单使用 `MenuCamera`，选关后只激活当前关。`CinemachineBrain` 根据 `RelicCameraBlends` 混合 `LevelCamera → ShowcaseCamera`，其余切换用 Cut。关二首次激活时，`RelicInspector.Awake` 和碎片的 `RelicShard.Awake` 先于 `Begin` 执行。主菜单青铜簋直接引用 FBX 和带固定脏迹的 `RelicBronzeGuiMenu.mat`。青瓷瓶沿用 prefab，腹部 `Shard02` 放在右侧，带兽耳和衔环的碎片留在瓶上。
 
 ### 4.3 Prefab（`Assets/Prefabs/Relic/`）
 
@@ -172,7 +180,7 @@ RelicHUD               prefab 实例
 | `RelicBronzeGui` | 根节点挂 `RelicDirtMask`；子节点 `Model` 是 `RelicBronzeGui.fbx`（导入时生成 MeshCollider） |
 | `RelicBrush` | Screen Space Overlay Canvas，排序 −1，CanvasScaler 与 `RelicHUD` 相同。`Icon` 是毛尖支点，`Shadow` 在 `Image` 后方，两个 Image 均关闭射线检测 |
 | `RelicCeladonVase` | 根节点下 `Shard00`–`Shard07`，各挂 `RelicShard`（`Shard00` 勾 isBase），子节点 `Model` 是对应碎片 FBX。所有碎片都在原点，拼好的样子就是正确位置 |
-| `RelicHUD` | Screen Space Overlay Canvas：`PlayPanel`（左上信息框 + 右上两个按钮）、`MenuPanel`、`CompletePanel` |
+| `RelicHUD` | Screen Space Overlay Canvas，基准 1920 × 1080。`MenuPanel` 的透明点击区覆盖器物与关卡名，`PlayPanel` 左上显示三行说明和进度，`CompletePanel` 右侧显示结算与印章，淡入完成后才接收点击 |
 
 ### 4.4 模型与材质
 
@@ -190,10 +198,12 @@ RelicHUD               prefab 实例
 | 旋转 | `k = DegreesPerScreenHeight / Screen.height`，按 `AngleAxis(-dx × k, camera.up) × AngleAxis(dy × k, camera.right) × pivot.rotation` 累乘。键盘以每秒 120° 换算屏幕两轴增量，可以连续翻转到任意朝向 |
 | 惯性 | 用最近 3 帧的拖动角度和用时估算角速度，松手后按 `exp(-dt / InertiaTime)` 衰减，低于 1°/秒清零。正在刷或拿着碎片时立即清零；此时仍可拖动和按键旋转 |
 | 转到面前 | 光标射线命中 `Pivot` 下的碰撞体才生效。目标镜头为 `HoldPoint - camera.forward × FocusDistance`，用 `FromToRotation` 把命中世界法线旋向镜头。旋转用 Slerp，位置用 SmoothStep，可与捧起同时进行 |
-| 回正、放回 | 空格恢复放置朝向和初始机位，器物保持捧起。完成时在 0.5 秒内先转正再落回垫子，镜头同时回初始机位。过渡时暂停手动检视输入 |
+| 修复中回正 | 空格恢复放置朝向和修复机位，器物保持当前捧起状态 |
+| 展示 | 完成时把 `Pivot` 平滑移到 `HoldPoint` 并转正，Brain 同步混合到展示机位。随后绕世界 Y 轴加速自转。左键需重新按下且避开按钮才接手旋转，右键、键盘、滚轮沿用修复中的操作。F 和中键在展示中停用 |
+| 展示回正 | 操作结束且惯性停下后等 3 秒，保留水平朝向，平滑去除倾斜并将相机退回展示机位。空格立刻开始同一过渡，完成后重新起转 |
 | 推拉 | 向上滚沿镜头到光标命中点的射线平移，没命中器物则朝旋转中心推进。命中点的屏幕位置保持在光标下。向下滚向初始机位退，剩余小于 1 mm 时吸回机位；镜头朝向和 FOV 固定 |
 
-检视在关卡判定工具状态之后执行。`RelicInspector`（执行顺序 `-50`）在 `LateUpdate` 移动本关 `LevelCamera`，随后 `CinemachineBrain`（`100`）将机位与 Lens 应用到 `Main Camera`。器物移动后同步碰撞体，下一帧清洁、拼接和聚焦使用 `Main Camera.ScreenPointToRay`，射线长度取该相机的 `farClipPlane`。以后可在圈足内或底面布置脏迹、用碗内铭文作为清理发现奖励（R2 再定）。
+检视在关卡判定工具状态之后执行。`RelicInspector`（执行顺序 `-50`）在 `LateUpdate` 移动当前的 `LevelCamera` 或 `ShowcaseCamera`，随后 `CinemachineBrain`（`100`）将机位与 Lens 应用到 `Main Camera`。器物移动后同步碰撞体，下一帧清洁、拼接和聚焦使用 `Main Camera.ScreenPointToRay`，射线长度取该相机的 `farClipPlane`。以后可在圈足内或底面布置脏迹、用碗内铭文作为清理发现奖励（R2 再定）。
 
 ### 5.2 脏迹遮罩（RelicDirtMask + DirtPaint）
 
@@ -234,7 +244,12 @@ RelicHUD               prefab 实例
 | 旋转中心 / 捧起点 | 各关 `Inspector` → `RelicInspector` | Pivot / Hold Point | 放置中心高 0.138 m / 0.208 m，捧起点高 0.22 m / 0.25 m（关一 / 关二） |
 | 镜头机位 / 固定视野 / 裁剪面 | 各关 `LevelCamera` | Transform / Lens | FOV 关一 32°、关二 40°，Near 0.02 m、Far 20 m。初始机位下器物宽约占画面 1/3，垫子完整入画，不压左上说明面板。近看靠滚轮和 F |
 | 鼠标 / 按键转速 / 惯性 | `RelicInspectorSettings` 资产 | Degrees Per Screen Height / Key Rotate Speed / Inertia Time | 180°/屏高 / 120°/秒 / 0.15 秒 |
-| 捧起 / 放回 | 同上 | Lift Duration / Settle Duration | 0.25 / 0.5 秒 |
+| 捧起 / 展示过渡 | 同上 | Lift Duration / Showcase Duration | 0.25 / 0.8 秒 |
+| 展示自转 | 同上 | Showcase Spin Speed / Ramp / Idle Delay | 12°/秒 / 1 秒 / 3 秒 |
+| 展示机位 | 各关 `ShowcaseCamera` | Transform / Lens | 关一 (0.13, 0.54, -1.08)，关二 (0.17, 0.66, -0.58)，朝向、FOV、裁剪面沿用各自 `LevelCamera` |
+| 展示镜头混合 | `RelicCameraBlends.asset` | LevelCamera → ShowcaseCamera | Ease In Out，0.8 秒，其余切换 Cut |
+| 主菜单机位 | `MenuStage/MenuCamera` | Transform / Lens | (0, 0.696, -1.132)，俯角 25°、FOV 32°，裁剪面 0.02–20 m；主相机背景与雾色均为 `#211B16` |
+| 结算淡入 | `RelicHUD` | Complete Delay / Complete Fade | 1.2 / 0.3 秒，淡入完成后开始接收点击 |
 | 转到面前 / 回正时长 | 同上 | Focus Duration / Reset Duration | 0.35 / 0.3 秒 |
 | 转到面前的距离 | 各关 `Inspector` → `RelicInspector` | Focus Distance | 关一 0.32 m、关二 0.5 m |
 | 滚轮推拉 | `RelicInspectorSettings` 资产 | Zoom In Fraction / Min Zoom Distance / Zoom Out Fraction | 0.2 / 0.1 m / 0.25 |
@@ -269,7 +284,7 @@ RelicHUD               prefab 实例
 ### 编辑时预览机位
 
 - 选中本关的 `LevelCamera`，Scene 视图会显示视野框，Game 视图在编辑模式下可预览取景。
-- 关二需要在 Hierarchy 手动激活。两关相机都激活时，用 `CinemachineCamera` Inspector 的 **Solo** 把 Game 视图切到目标相机。
+- 编辑模式可在 Hierarchy 激活要预览的关卡，或单独激活 `MenuStage`。用 `CinemachineCamera` Inspector 的 **Solo** 预览 `LevelCamera`、`ShowcaseCamera` 或 `MenuCamera`。预览展示构图时，可在播放模式完成关卡，让器物移到 `HoldPoint`。
 - 拖动 `LevelCamera` 的 Transform 或修改 Lens 的 FOV，Game 视图会实时更新。也可先摆好 Scene 视图，再选 `GameObject → Align With View`。
 
 ---
@@ -302,6 +317,9 @@ RelicHUD               prefab 实例
 | 2026-12-15 | 清洁改为"一笔刷干净"：刷子加大、刷除加快、泥垢不再分段变薄，进度只统计看得见的脏；刷子由 3D 模型改回 2D 图标 | 体验反馈：分段剥落太琐碎，没有清理的快感；3D 刷柄在弧面上必然插进器壁，模型越写实越暴露问题。写实与爽快冲突时选爽快 |
 | 2026-12-15 | 刷除速度和刷子半径小幅回调；刷子由卡通图标改为写实图片，加影子、随镜头远近变大小 | 体验反馈：上一版略快；卡通描边和固定大小让刷子像界面图标，与写实场景脱节。仍用 2D 图片，避免 3D 刷柄穿进器壁 |
 | 2026-12-15 | 刷半径回调至 0.03 m、泥垢 / 浮尘速率回调至 6 / 12，刷子改用随命中距离缩放的写实 2D Sprite 与软影 | 正常速度仍一笔清理，快速扫过厚泥留少量残余；统一刷具与修复台的视觉风格，同时遮挡关系由屏幕叠层处理 |
+| 2026-12-15 | 界面选 B 极简，不做宣纸面板；保留红色印章 | 宣纸又亮又黄，和器物颜色接近，抢眼，也像常见的古风游戏界面 |
+| 2026-12-15 | 完成后器物不放回垫子，改为在左侧慢速自转展示，结算在右侧；让位靠镜头平移，器物不挪 | 让玩家欣赏修好的器物，获得成就感；挪动器物会离开台灯照亮的位置，停在空中则随便翻转都不会穿进桌面 |
+| 2026-12-15 | 接入三屏 HUD；扫光结束后淡入右侧结算；主菜单仅拆下腹部大片 | 结算与修复环节清楚分隔，保留展示时的器物细节；主菜单可以一眼看到待修复的缺口 |
 
 ---
 
@@ -311,7 +329,8 @@ RelicHUD               prefab 实例
 |---|---|
 | 已知 | 碎片 04、07 各带两小块不相连的碎屑（兽耳和衔环被切开），跟随所属碎片一起移动 |
 | 渲染 | `PC_RPAsset` 由附加光阴影渲染台灯投影。环境反射直接使用场景的 Custom HDRI，无需烘焙 |
-| 下一步 | R1.7c 界面 |
+| 已知 | 青铜簋扉棱的窄侧面在慢转时会出现断续的细亮点，来自模型几何和法线，留到精修器物时处理 |
+| 下一步 | R1.8 拼接操作与选关反馈 |
 
 ---
 
@@ -326,4 +345,3 @@ RelicHUD               prefab 实例
 | 项 | 做法 |
 |---|---|
 | 背景 | 暂缓：当前镜头俯视看不到工作台后方，远处台面由暖色线性雾压暗；镜头能看到墙时再加修复室后景图 |
-| 界面 | 压暗的宣纸面板、霞鹜文楷、进度条；操作说明精简成三行；完成面板放右侧，不挡修好的器物 |

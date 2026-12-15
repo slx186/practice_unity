@@ -12,6 +12,7 @@ public abstract class RelicLevel : MonoBehaviour
     [SerializeField, TextArea] private string instruction = "";
     [Tooltip("本关的虚拟相机，机位和视野在场景里调整")]
     [SerializeField] private CinemachineCamera levelCamera;
+    [SerializeField] private CinemachineCamera showcaseCamera;
     [Tooltip("器物的检视组件")]
     [SerializeField] private RelicInspector inspector;
 
@@ -32,6 +33,7 @@ public abstract class RelicLevel : MonoBehaviour
     {
         ViewCamera = viewCamera;
         inspector.Bind(viewCamera, levelCamera.transform);
+        levelCamera.Prioritize();
         IsComplete = false;
         OnBegin();
     }
@@ -42,7 +44,8 @@ public abstract class RelicLevel : MonoBehaviour
     {
         if (IsComplete) return;
         IsComplete = true;
-        inspector.PresentRest();
+        inspector.BeginShowcase(showcaseCamera.transform);
+        showcaseCamera.Prioritize();
         Completed?.Invoke();
     }
 }

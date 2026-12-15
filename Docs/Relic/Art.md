@@ -16,7 +16,7 @@
 | 脏迹 | 青铜簋上是明亮暖黄土和有疏密的白灰。刷过后直接露出青铜，完成时器底到口沿扫过一道暖光 | `RelicBronzeGui_Dirt.png`、`RelicMud_*.png`、`RelicDust_Grain.png` |
 | 软毛刷与刷屑 | 写实 2D 刷子的毛尖跟随光标，大小随落点深度变化，按下时软影收近；土块和灰团顺着笔迹方向飞出 | `RelicUIBrush.png`、`RelicUIBrushShadow.png`、`RelicDebris_*.png` |
 | 照明 | 暖白台灯软阴影、冷色轮廓光、镜头补光、三色环境光和摄影棚 HDRI 反射，启用 Neutral 色调映射与轻暗角 | `Scene_03`、`Relic_VolumeProfile.asset`、`RelicEnvStudio.hdr` |
-| 界面 | 纯色底 + 默认字体 | `RelicHUD.prefab` |
+| 界面 | B 极简。主菜单展示两件待修器物，修复中显示三行说明和进度，完成后左侧展示器物、右侧显示结算与朱红印章 | `RelicHUD.prefab`、`MenuStage` |
 | 音效 | 清洁关单层循环摩挲声，音量随刷速变化 | `Assets/Audio/Relic/RelicScrub.wav` |
 
 ## 2. 视觉方向
@@ -40,7 +40,7 @@
 | 软垫棉布 | 本白 `#8F846F` |
 | 托盘毛毡 | 暖灰 `#4B4741` |
 | 背景墙 | 暖米白 `#CFC6B5`（虚化压暗后约 `#6E665A`） |
-| 界面 | 宣纸米黄 `#EDE3CC`，墨色文字 `#2B2520`，印章红点缀 `#A63A2B` |
+| 界面 | 无底图，暖白文字 `#E8DDC6` 加淡暗影，印章红 `#A63A2B` 是唯一亮色 |
 | 泥垢 | 暖黄土，受光处约 `#A88A5C` |
 | 浮尘 | 浅暖灰 `#C9C4B8` |
 
@@ -115,14 +115,13 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 | 环形软垫 `RelicPropCushion.fbx` | 3D | **已接入**，Blender 5.0 | 外径 22 cm、内径 10 cm、高 4 cm，底面中心原点，2816 三角面；拼接关 0.75 倍 |
 | 泥土 PBR 贴图 `RelicMud_Albedo / _Normal / _Height.png` | 贴图 | **已接入**，Poly Haven Brown Mud Dry，Rob Tuytel（CC0） | 1K；OpenGL 法线，灰度高度拉满对比；三面投影每 10 cm 重复一次。 [来源](https://polyhaven.com/a/brown_mud_dry) |
 | 浮尘颗粒 `RelicDust_Grain.png` | 贴图 | **已接入**，程序叠加低频疏密、细颗粒 | 512²、线性灰度、四方连续；每 8 cm 重复一次 |
-| 写实刷子 `RelicUIBrush.png` / `RelicUIBrushShadow.png` | 2D Sprite | **已接入**，ImageGen 照片风格三选一（§6.6） | 512² 透明底，暖光来自右上方，毛亮处约 `#CFC3A8`。软影由同尺寸 alpha 轮廓模糊约 3% 得到 |
+| 写实刷子 `RelicUIBrush.png` / `RelicUIBrushShadow.png` | 2D Sprite | **已接入**，ImageGen 照片风格三选一（§6.5） | 512² 透明底，暖光来自右上方，毛亮处约 `#CFC3A8`。软影由同尺寸 alpha 轮廓模糊约 3% 得到 |
 | 碎屑颗粒 `RelicDebris_Mud.png` / `RelicDebris_Dust.png` | 贴图 | **已接入**，土块在 Blender 用 Brown Mud Dry 渲染，烟团由程序生成 | 土块 256²、2 × 2 图集，粒径 4–9 mm；烟团 128²，粒径 15 → 40 mm，最高不透明度 0.30；均为透明底 |
 | 反射用 HDRI `RelicEnvStudio.hdr` | 环境 | **已接入**，Poly Haven Studio Small 08（CC0） | 1K 经纬图，Unity 导入为 Cubemap |
-| 界面面板 `RelicUIPanel.png` | 2D | GPT（§6.5），由 Codex 出图并挑选 | 1024 × 512，九宫格边距 64 px，纸面压到约 `#D6C8A8` |
-| 按钮、进度条、印章 `RelicUIButton / Bar / Seal.png` | 2D | 按钮裁自面板纸面，其余程序生成 | 512 × 128 / 512 × 32 / 256² |
-| 中文字体 | 字体 | 霞鹜文楷 Lite v1.530 Medium（OFL 许可），连同许可证放进 `Fonts/` | 所有界面文字统一使用 |
+| 渐变暗影、线条与进度条、印章 `RelicUIShade / Bar / Seal.png` | 2D | **已接入**，程序生成 | 1024 × 16 / 16 × 16 / 256²；Sprite，Clamp，关 Mip Map |
+| 中文字体 | 字体 | **已接入**，霞鹜文楷 Lite v1.530 Medium（OFL 许可） | `Fonts/` 含原版字体与 `OFL.txt`；所有界面 `Text` 共用 Dynamic 字体 |
 
-R1.7 分三张任务单：R1.7a 光照与环境（台灯、环境光与反射、后处理、木台面、修复垫、软垫），R1.7b 污垢与刷子，R1.7c 界面。台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局和完成后放在环形软垫上。清洁关使用带软影的写实 2D 刷子，其他工具随 R2 扩充。
+R1.7 分三张任务单：R1.7a 光照与环境（台灯、环境光与反射、后处理、木台面、修复垫、软垫），R1.7b 污垢与刷子，R1.7c 界面。台灯不建模：只放一盏画面外的聚光灯。不再使用转台（检视改为捧起自由旋转，见 `Gameplay.md` §9.2），器物开局放在环形软垫上，完成后在捧起高度自转展示。主菜单加全屏暗影 0.35 和底部 20% 高的渐变暗影（峰值 0.6）。修复中左侧暗影宽 700 px、峰值 0.35。结算暗影从画面 50% 起，62% 处约 0.6，右缘 0.85。清洁关使用带软影的写实 2D 刷子，其他工具随 R2 扩充。
 
 ## 6. 出图提示词（GPT）
 
@@ -152,13 +151,7 @@ Seamless tileable texture, square 1:1, top-down orthographic view of a light wal
 Top-down orthographic texture, 2:1 aspect, filling the whole image edge to edge, of a gray-green self-healing cutting mat used in conservation labs. Thin light beige grid lines in a regular square grid (about 40 cells across), every fifth line slightly thicker, small tick marks along the top and left edges. Very subtle scratches and one or two faint stains. Matte surface, even flat lighting, no shadows, no vignette, no perspective, no objects on it. No numbers, no letters, no text, no logo, no watermark. Main color around #5F7466.
 ```
 
-### 6.5 界面面板
-
-```text
-Photorealistic scan of a single blank sheet of aged handmade Chinese xuan paper, 2:1 landscape rectangle, seen exactly from the front. Warm muted cream-beige, slightly darkened with age, medium brightness, visible fine plant fibers and very subtle uneven tone. Edges naturally worn and slightly irregular, a touch darker toward the edges. The center is clean and even so it can be stretched as a 9-slice panel. Flat even lighting, no perspective, no curl, no folds, no cast shadow. No border line, no text, no seal, no pattern, no decoration, not an illustration. Fully transparent background outside the paper.
-```
-
-### 6.6 刷子
+### 6.5 刷子
 
 ```text
 Photorealistic cutout of a single small conservation brush on a fully transparent background, square 1:1. A compact round soft goat-hair brush used by museum restorers: natural off-white bristles with fine visible strands, gently tapered and slightly splayed at the tip, a little dusty from use; a narrow aged brass ferrule with a dull patina; a short slim handle of plain worn walnut wood with a matte finish. Realistic proportions: bristles about one third of the total length, handle slightly thicker than a pencil. Laid out diagonally, bristle tip at the top-left corner, handle end at the bottom-right corner, filling about 90% of the image, seen from slightly above. Lit by one warm desk lamp from the upper right, soft shading on the lower left side. Muted, desaturated, natural colors, medium-low brightness, no pure white. No outline, no cartoon or illustration style, no icon style, no cast shadow, no glow, no text, no hand, nothing else in the image. Use a slim subtly flared compact tuft with the brass band clearly separated from a warm dark walnut handle.
@@ -175,8 +168,11 @@ Photorealistic cutout of a single small conservation brush on a fully transparen
 | 2026-12-13 | 环形软垫 | `RelicPropCushion.fbx`，缝线凹痕与局部鼓起由网格造型，配本白棉布 `#8F846F` |
 | 2026-12-13 | 托盘毛毡 | `RelicFelt.mat`，暖灰 `#4B4741`，粗糙度倍数 1 |
 | 2026-12-15 | 污垢 | Brown Mud Dry 的 1K 颜色、OpenGL 法线、8 bit 线性高度；`RelicDust_Grain.png` 为程序生成的线性灰度贴图 |
-| 2026-12-15 | 写实刷子 | 原图 `ArtSource/Relic/Raw/RelicUIBrush_02.png`，用 ImageGen 按 §6.6 生成。三个候选贴进同一张游戏截图、刷身高 140 px 比较后采用 B。成品与软影 512²，同一毛尖 Pivot (0.13411, 0.89681)。对比见 `R1.7b_brush_options.png` |
+| 2026-12-15 | 写实刷子 | 原图 `ArtSource/Relic/Raw/RelicUIBrush_02.png`，用 ImageGen 按 §6.5 生成。三个候选贴进同一张游戏截图、刷身高 140 px 比较后采用 B。成品与软影 512²，同一毛尖 Pivot (0.13411, 0.89681)。对比见 `R1.7b_brush_options.png` |
 | 2026-12-15 | 刷屑 | `RelicDebris_Mud.png` 为四块干土图集，`RelicDebris_Dust.png` 为柔边灰团 |
+
+| 2026-12-15 | 界面字体 | `LXGWWenKaiLite-Medium.ttf`，霞鹜文楷 Lite v1.530 Medium，SIL OFL 1.1，许可证见 `Assets/Art/Relic/Fonts/OFL.txt` |
+| 2026-12-15 | 完成印章 | `RelicUISeal.png` 256² 透明底，朱红 `#A63A2B`，帧内 130 × 130，顺时针 6°，用字体排「修复 / 完成」 |
 
 ## 修改日志
 
@@ -197,3 +193,5 @@ Photorealistic cutout of a single small conservation brush on a fully transparen
 | 2026-12-15 | 接入三面投影泥土与浮尘、受光软毛刷和贴面范围环，分别接入土块与灰团粒子 |
 | 2026-12-15 | 清洁关换用短胖手绘刷子图标，调亮泥土并利落刷除，放大扫出的土块与灰团，完成时加入暖色扫光 |
 | 2026-12-15 | 换用写实羊毛刷；接入随距离变化的大小和按压软影，降低范围环亮度 |
+| 2026-12-15 | 界面风格选定 B 极简（`R1.7c_mock_B_play.png`），取消宣纸面板和按钮底图，改用暖白文字、渐变暗影和红色印章 |
+| 2026-12-15 | 接入 B 版主菜单、修复和完成结算，用渐变暗影压住关卡名和结算后方的网格；主相机背景与雾色统一 |
