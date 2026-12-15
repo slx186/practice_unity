@@ -66,7 +66,7 @@
 
 ### 2.2 流程
 
-主菜单（`Menu`）展示待修的青铜簋、青瓷瓶，点击器物或关卡名即可进入修复（`Playing`）。完成（`Completed`）时隐藏修复界面，器物在 0.8 秒内移到 `HoldPoint` 并转正，镜头同步右移。器物留在画面左侧缓慢自转，右侧用 0.3 秒淡入结算，从完成后 1.2 秒开始。结算提供「下一关 / 重来 / 选关」，最后一关显示后两项。R 和 Esc 在整个展示阶段可用。重来、下一关和选关重新加载场景并直接切换机位。
+主菜单（`Menu`）展示待修的青铜簋、青瓷瓶，点击器物或关卡名即可进入修复（`Playing`）。完成（`Completed`）时隐藏修复界面，器物在 0.8 秒内移到 `HoldPoint` 并转正，镜头同步右移。器物留在画面左侧缓慢自转，右侧用 0.3 秒淡入结算，从完成后 1.2 秒开始。结算显示关卡名、器物类别、两小段约 150 字的文物小知识和用时，提供「下一关 / 重来 / 选关」，最后一关显示后两项。R 和 Esc 在整个展示阶段可用。重来、下一关和选关重新加载场景并直接切换机位。
 
 ### 2.3 关卡一：青铜簋 · 除尘（清洁）
 
@@ -86,12 +86,13 @@
 | 开局 | 瓶子碎成 8 块：底座留在垫子上，其余 7 块摊在两侧的托盘上，保持在瓶身上的朝向 |
 | 拿起 | 光标指着碎片时碎片微亮，按住左键拿起，同时把瓶子捧到 `HoldPoint` 并保持在那里。碎片跟随光标，朝向与它在瓶身上的正确朝向一致 |
 | 拿着碎片转瓶 | 按住右键水平拖动，光标锁定并隐藏，碎片中心停在屏幕原位。松开右键时光标回到锁定前的位置。若先松开左键，则按锁定前的光标位置判定吸附 |
-| 拼上 | 光标离缺口中心不超过屏幕高度的 10%，且缺口朝向镜头（朝外方向与视线夹角约在 78° 以内）时，碎片变绿并用约 0.1 秒滑进缺口。松手装上，移出范围则滑回光标 |
+| 拼上 | 光标离缺口中心不超过屏幕高度的 10%时，碎片变绿并用约 0.1 秒滑进缺口，缺口在背面或侧面同样有效。松手装上，移出范围则滑回光标 |
+| 拼上反馈 | 一声轻轻的瓷片相碰，碎片闪一下暖光后淡出。最后一片拼上时整件器物一起闪 |
 | 没拼上 | 松手时碎片 0.25 秒飞回托盘原位 |
 | 顺序 | 当前不限制拼装顺序 |
 | 进度 / 完成 | 「已拼合 n/7 片」，全部装上即开始展示，可自由翻转 |
 
-玩家要做的是认出碎片属于哪个缺口，并把背面的缺口转到面前。碎片手动旋转放到 R3。
+玩家要做的是认出碎片属于哪个缺口。转瓶用来看清缺口，不是拼上的前提。碎片手动旋转放到 R3。
 
 ---
 
@@ -113,16 +114,16 @@
 | 脚本 | 职责 |
 |---|---|
 | `RelicGame` | 流程与计时；随状态激活 `MenuStage` 或所选关卡；通过重新加载场景实现重来、下一关、选关 |
-| `RelicLevel` | 关卡名、说明、进度、`LevelCamera`、`ShowcaseCamera` 和检视组件；`Begin`、`Complete` 用 `Prioritize()` 切换当前虚拟相机 |
+| `RelicLevel` | 关卡名、说明、文物小知识、进度、`LevelCamera`、`ShowcaseCamera` 和检视组件；`Begin`、`Complete` 用 `Prioritize()` 切换当前虚拟相机 |
 | `RelicInspector` | 捧起、自由或水平旋转与惯性、聚焦、回正、推拉和完成展示；控制检视虚拟相机与拼接光标锁定 |
 | `RelicInspectorSettings` | 两关共用的检视手感配置资产，保存转速、惯性、过渡时长和滚轮推拉参数 |
 | `RelicCleanLevel` | 清洁关：光标射线、笔迹、刷屑发射和完成判定。把同帧屏幕坐标、命中位置与按压状态交给刷子，按实际落点速度调节刷声 |
 | `RelicBrush` | 写实 2D 刷子与系统光标切换，按命中深度换算显示大小，绕毛尖摆动并过渡软影偏移 |
 | `RelicDirtMask` | 擦除、扩边、按材质下限回读统计及落点采样，驱动剩余脏迹淡出和完成扫光 |
 | `RelicAssemblyLevel` | 拼接关：碎片摆上托盘、悬停、拿起并捧起瓶身、屏幕跟随与固定、吸附判定和过渡、装上或放回 |
-| `RelicShard` | 单块碎片：记住在器物上的正确位置和中心，提供摆放、飞回、装上、高亮 |
+| `RelicShard` | 单块碎片：记住在器物上的正确位置和中心，提供摆放、飞回、装上、高亮和闪光 |
 | `UI/RelicHUD` | 显示主菜单、修复说明与 `RelicLevel.Progress`、延迟淡入的结算；按钮转给 `RelicGame` |
-| `UI/RelicMenuHover` | 关卡按钮用指针事件驱动名字、细线与场景器物渲染器的悬停过渡，面板隐藏时复位 |
+| `UI/RelicMenuHover` | 关卡按钮悬停时抬起并提亮对应器物，放大名字、提亮细线，面板隐藏时复位 |
 
 Shader（`Assets/Art/Relic/Shaders/`）：
 
@@ -167,6 +168,7 @@ Level2_CeladonVase_Assembly   RelicAssemblyLevel（默认不激活）
   LevelCamera            CinemachineCamera，(0, 0.66, -0.58)，俯角约 31.1°，看向 HoldPoint，FOV 40°
   ShowcaseCamera         完成展示机位
   Tray                   两块毡垫 MatLeft / MatRight + 7 个放碎片的点 Slot1–7
+  PlaceAudio             2D 瓷片轻碰声，拼上时播放
 RelicGame              RelicGame（levels 按选关顺序）
 EventSystem            InputSystemUIInputModule
 RelicBrush             独立 Overlay Canvas，排序 -1，由清洁关引用
@@ -182,7 +184,7 @@ RelicHUD               prefab 实例
 | `RelicBronzeGui` | 根节点挂 `RelicDirtMask`；子节点 `Model` 是 `RelicBronzeGui.fbx`（导入时生成 MeshCollider） |
 | `RelicBrush` | Screen Space Overlay Canvas，排序 −1，CanvasScaler 与 `RelicHUD` 相同。`Icon` 是毛尖支点，`Shadow` 在 `Image` 后方，两个 Image 均关闭射线检测 |
 | `RelicCeladonVase` | 根节点下 `Shard00`–`Shard07`，各挂 `RelicShard`（`Shard00` 勾 isBase），子节点 `Model` 是对应碎片 FBX。所有碎片都在原点，拼好的样子就是正确位置 |
-| `RelicHUD` | Screen Space Overlay Canvas，基准 1920 × 1080。`MenuPanel` 的透明点击区覆盖器物与关卡名，`PlayPanel` 左上显示三行说明和进度，`CompletePanel` 右侧显示结算与印章，淡入完成后才接收点击 |
+| `RelicHUD` | Screen Space Overlay Canvas，基准 1920 × 1080。`MenuPanel` 的透明点击区覆盖器物与关卡名，`PlayPanel` 左上显示三行说明和进度，`CompletePanel` 右侧显示结算、文物小知识与印章，「重来」「选关」在「下一关」下方并排（`SecondaryRow`），淡入完成后才接收点击 |
 
 ### 4.4 模型与材质
 
@@ -233,7 +235,7 @@ RelicHUD               prefab 实例
 - 开局：非底座碎片挂到关卡根下（托盘碎片保持原位），朝向设为正确朝向，中心对准托盘点后抬高到底部贴住托盘。
 - 拿着：在 `CinemachineBrain` 更新后，用碎片显示位置的屏幕射线与经过缺口中心、垂直于镜头方向的平面求交。碎片中心放到交点，朝向等于器物当前朝向乘以正确朝向。
 - 右键：分别保存光标位置和碎片中心的屏幕位置。锁定期间用前者判定吸附，用后者显示碎片；松开右键时恢复光标，碎片从当前屏幕位置继续过渡。完成、切关或组件停用时释放光标锁定。
-- 判定与反馈：缺口中心离光标 ≤ 10% 屏高，且缺口朝外方向与指向镜头的方向点积 ≥ 0.2；中轴上的碎片跳过朝向判定。碎片显示位置在光标和缺口之间用约 0.1 秒平滑过渡，判定始终使用光标坐标。
+- 判定与反馈：缺口中心离光标 ≤ 10% 屏高即可，不判断缺口朝向。拿起时碎片用 0.1 秒滑到光标、0.15 秒转到正确朝向。碎片显示位置在光标和缺口之间用约 0.1 秒平滑过渡，判定始终使用光标坐标。
 - 装上：挂回器物根，恢复记下的 local 位置和朝向。
 
 ---
@@ -252,7 +254,8 @@ RelicHUD               prefab 实例
 | 展示机位 | 各关 `ShowcaseCamera` | Transform / Lens | 关一 (0.13, 0.54, -1.08)，关二 (0.17, 0.66, -0.58)，朝向、FOV、裁剪面沿用各自 `LevelCamera` |
 | 展示镜头混合 | `RelicCameraBlends.asset` | LevelCamera → ShowcaseCamera | Ease In Out，0.8 秒，其余切换 Cut |
 | 主菜单机位 | `MenuStage/MenuCamera` | Transform / Lens | (0, 0.696, -1.132)，俯角 25°、FOV 32°，裁剪面 0.02–20 m；主相机背景与雾色均为 `#211B16` |
-| 选关悬停 | 两个关卡按钮上的 `RelicMenuHover` | `Duration` / `WarmEmission` / `DefaultLabel` | 0.15 秒；悬停器物暖光 RGB (0.10, 0.08, 0.045)，另一件器物底色乘 0.6；名字从 `#A8A8A8` 到白色，细线不透明度从 0.35 到 1 |
+| 选关悬停 | Scene_03 → `RelicHUD` 的两个关卡按钮 → `RelicMenuHover` | Duration / Lift Height / Brightness / Glow / Label Scale / Lifted | 0.2 秒；器物抬起 0.02 m，本色乘 1.25 并加暖光 (0.14, 0.115, 0.07)，名字放大到 1.1 倍，细线不透明度到 1。另一件器物不变。平放在垫子上的碎片只变亮，不抬起 |
+| 文物小知识 | 各关根节点 → `RelicLevel` | Relic Type / Relic Story | 类别一行，正文两小段约 150 字，按 568 px 宽、24 号字排 7 行。器物是同款式模型，年代写"风格"，内容只讲这一类器物的通用知识。改文案后看一下行首有没有标点 |
 | 结算淡入 | `RelicHUD` | Complete Delay / Complete Fade | 1.2 / 0.3 秒，淡入完成后开始接收点击 |
 | 结算暗影 | `RelicHUD` → `CompletePanel/RightShade` | RectTransform / Image | 51.3% 处由透明开始，62% 处不透明度约 0.65，约 66.9% 后保持 0.85 |
 | 转到面前 / 回正时长 | 同上 | Focus Duration / Reset Duration | 0.35 / 0.3 秒 |
@@ -281,7 +284,8 @@ RelicHUD               prefab 实例
 | 范围环 | `RelicDirtMask.SetBrushRing` | 悬停 / 按住不透明度 | 0.30 / 0.50 |
 | 完成扫光 | 青铜簋 prefab → `RelicDirtMask` | Shine Duration | 0.8 秒，脏迹淡出后开始 |
 | 吸附距离 / 滑动时长 | `Level2_CeladonVase_Assembly` → `RelicAssemblyLevel` | Snap Screen Ratio / `SnapDuration` | 0.10 屏高 / 0.1 秒 |
-| 缺口朝向要求 | 同上 | Min Facing | 0.2 |
+| 拼上闪光 | 同上 | Place Color / Place Flash Duration | 暖光 (0.5, 0.4, 0.2)，0.4 秒淡出 |
+| 拼上音效 | `Level2_CeladonVase_Assembly/PlaceAudio` | Volume | 0.5，音高每次随机 ±6% |
 | 飞回时长 | 同上 | Return Duration | 0.25 秒 |
 | 高亮颜色 | 同上 | Hover Color / Snap Color | 暖黄 / 绿 |
 | 托盘位置 | `Tray/Slot1–7` | Transform | 在场景里摆，按顺序分给碎片 |
@@ -327,6 +331,9 @@ RelicHUD               prefab 实例
 | 2026-12-15 | 完成后器物不放回垫子，改为在左侧慢速自转展示，结算在右侧；让位靠镜头平移，器物不挪 | 让玩家欣赏修好的器物，获得成就感；挪动器物会离开台灯照亮的位置，停在空中则随便翻转都不会穿进桌面 |
 | 2026-12-15 | 接入三屏 HUD；扫光结束后淡入右侧结算；主菜单仅拆下腹部大片 | 结算与修复环节清楚分隔，保留展示时的器物细节；主菜单可以一眼看到待修复的缺口 |
 | 2026-12-15 | 两关沿用同一套按键，第二关修复中只允许水平转 | 拼接时瓶身需要保持直立 |
+| 2026-12-15 | 去掉"缺口必须朝向镜头"的拼接条件，只看光标离缺口的距离 | 体验反馈：除瓶口外每块只有约 40% 的角度能拼，没满足时又没有提示，感觉是随机拼不上。碎片只认自己的缺口，去掉条件不会拼错 |
+| 2026-12-15 | 选关悬停改为选中的器物抬起并变亮，另一件不变 | 体验反馈：压暗另一件时，变化最明显的反而是没选的那件 |
+| 2026-12-15 | 结算页加文物小知识，和结算同屏显示，不做弹窗 | 让玩家修完后了解这件器物。展示时器物在左侧慢转，正好边看边读 |
 
 ---
 
@@ -337,7 +344,7 @@ RelicHUD               prefab 实例
 | 已知 | 碎片 04、07 各带两小块不相连的碎屑（兽耳和衔环被切开），跟随所属碎片一起移动 |
 | 渲染 | `PC_RPAsset` 由附加光阴影渲染台灯投影。环境反射直接使用场景的 Custom HDRI，无需烘焙 |
 | 已知 | 青铜簋扉棱的窄侧面在慢转时会出现断续的细亮点，来自模型几何和法线，留到精修器物时处理 |
-| 下一步 | 优化拼接判定与选关反馈 |
+| 下一步 | 设计 R2 清洁分层与工具 |
 
 ---
 

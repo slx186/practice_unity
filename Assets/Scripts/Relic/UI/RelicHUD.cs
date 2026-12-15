@@ -27,6 +27,8 @@ public class RelicHUD : MonoBehaviour
     [SerializeField] private GameObject completePanel;
     [SerializeField] private CanvasGroup completeGroup;
     [SerializeField] private Text completeTitle;
+    [SerializeField] private Text completeType;
+    [SerializeField] private Text completeStory;
     [SerializeField] private Text completeTime;
     [SerializeField] private Button nextButton;
     [SerializeField] private Button completeRestartButton;
@@ -99,6 +101,8 @@ public class RelicHUD : MonoBehaviour
         {
             completedAt = Time.time;
             completeTitle.text = level.Title;
+            completeType.text = level.RelicType;
+            completeStory.text = level.RelicStory;
             completeTime.text = string.Format(completeFormat, RelicGame.FormatTime(game.ElapsedTime));
             nextButton.gameObject.SetActive(game.HasNextLevel);
             completeGroup.alpha = 0f;

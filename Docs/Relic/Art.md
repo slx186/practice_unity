@@ -16,8 +16,8 @@
 | 脏迹 | 青铜簋上是明亮暖黄土和有疏密的白灰。刷过后直接露出青铜，完成时器底到口沿扫过一道暖光 | `RelicBronzeGui_Dirt.png`、`RelicMud_*.png`、`RelicDust_Grain.png` |
 | 软毛刷与刷屑 | 写实 2D 刷子的毛尖跟随光标，大小随落点深度变化，按下时软影收近；土块和灰团顺着笔迹方向飞出 | `RelicUIBrush.png`、`RelicUIBrushShadow.png`、`RelicDebris_*.png` |
 | 照明 | 暖白台灯软阴影、冷色轮廓光、镜头补光、三色环境光和摄影棚 HDRI 反射，启用 Neutral 色调映射与轻暗角 | `Scene_03`、`Relic_VolumeProfile.asset`、`RelicEnvStudio.hdr` |
-| 界面 | B 极简。主菜单展示两件待修器物，修复中显示三行说明和进度，完成后左侧展示器物、右侧显示结算与朱红印章 | `RelicHUD.prefab`、`MenuStage` |
-| 音效 | 清洁关单层循环摩挲声，音量随刷速变化 | `Assets/Audio/Relic/RelicScrub.wav` |
+| 界面 | B 极简。主菜单展示两件待修器物，修复中显示三行说明和进度，完成后左侧展示器物、右侧显示结算、文物小知识与朱红印章 | `RelicHUD.prefab`、`MenuStage` |
+| 音效 | 清洁关单层循环摩挲声，音量随刷速变化；拼接关拼上时的瓷片轻碰声 | `Assets/Audio/Relic/RelicScrub.wav`、`RelicPlace.wav` |
 
 ## 2. 视觉方向
 
@@ -88,6 +88,7 @@ Unity 导入设置：Scale Factor 1、Use File Scale、生成碰撞体（MeshCol
 |---|---|---|---|
 | 青铜簋脏迹贴图 `RelicBronzeGui_Dirt.png` | 贴图 | Blender 5.0 后台读取 FBX 第一套 UV 和模型表面，按三角形重心坐标写入贴图 | 2048²，8 bit RGB，线性，R = 泥垢厚度，G = 浮尘厚度，B = 0。UV 岛外扩 16 px。Unity 使用双线性、Clamp、关闭 Mip Maps 和 sRGB，PC 使用 BC7 |
 | 刷擦声 `RelicScrub.wav` | 音效 | NumPy / SciPy，固定种子 160611。对白噪声积分得到布朗噪声，串联二阶 Butterworth 高通 150 Hz 与低通 1.2 kHz，再用 0.5–2 Hz 平滑随机振幅调制，深度 ±15% | 生成 3.3 秒，最后 0.3 秒等功率交叉淡入开头，保留 3 秒循环。单声道 44.1 kHz / 16 bit PCM，RMS −24.00 dBFS，峰值 −12.32 dBFS |
+| 瓷片轻碰声 `RelicPlace.wav` | 音效 | NumPy，固定种子 7。1480 / 2350 / 3870 / 5600 Hz 四个衰减正弦（衰减 38–10 毫秒）加极短噪声和 310 Hz 低频，21 毫秒后叠加一次 0.38 倍的二次轻碰 | 0.3 秒，单声道 44.1 kHz / 16 bit PCM，峰值 −6 dBFS |
 
 **青铜簋脏迹生成参数**
 
@@ -196,3 +197,5 @@ Photorealistic cutout of a single small conservation brush on a fully transparen
 | 2026-12-15 | 界面风格选定 B 极简（`R1.7c_mock_B_play.png`），取消宣纸面板和按钮底图，改用暖白文字、渐变暗影和红色印章 |
 | 2026-12-15 | 接入 B 版主菜单、修复和完成结算，用渐变暗影压住关卡名和结算后方的网格；主相机背景与雾色统一 |
 | 2026-12-15 | R1.8 接入选关暖光、另一件器物压暗和名字细线反馈；`RelicUIShade.png` 改为 smoothstep，左侧宽 1000 px、底部高 300 px，结算从画面 51.3% 平滑起暗、62% 处约 0.65，移除「重来」「选关」按钮的细线 |
+| 2026-12-15 | 选关悬停改为选中的器物抬起、变亮，去掉另一件的压暗，名字恢复暖白；加入瓷片轻碰声和拼上闪光 |
+| 2026-12-15 | 结算页加入器物类别（24 号，不透明度 0.7）和文物小知识（24 号，不透明度 0.9，行距 1.25，宽 568 px，两小段约 7 行），「重来」「选关」改为并排 |

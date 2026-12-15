@@ -2,26 +2,33 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>选关按钮悬停时提亮对应器物，并压暗另一件器物。</summary>
+/// <summary>选关按钮悬停时，对应器物轻轻抬起并变亮，名字放大、细线变亮。其他器物不变。</summary>
 public sealed class RelicMenuHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
-    private const float Duration = 0.15f;
-    private static readonly Color DefaultLabel = new Color32(168, 168, 168, 255);
-    private static readonly Color WarmEmission = new Color(0.10f, 0.08f, 0.045f);
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     [SerializeField] private Text label;
     [SerializeField] private Graphic rule;
-    [SerializeField] private RelicMenuHover other;
+    [Tooltip("悬停时变亮的器物")]
     [SerializeField] private Renderer[] renderers;
+    [Tooltip("悬停时抬起的物体；放在垫子上的碎片不列入")]
+    [SerializeField] private Transform[] lifted;
+
+    [SerializeField, Min(0.01f)] private float duration = 0.2f;
+    [Tooltip("抬起高度（米）")]
+    [SerializeField, Min(0f)] private float liftHeight = 0.02f;
+    [Tooltip("器物本色的亮度倍数")]
+    [SerializeField, Min(1f)] private float brightness = 1.25f;
+    [SerializeField, ColorUsage(false, true)] private Color glow = new Color(0.14f, 0.115f, 0.07f);
+    [SerializeField, Min(1f)] private float labelScale = 1.1f;
 
     private MaterialPropertyBlock block;
     private Material[][] materials;
+    private Vector3[] restPositions;
     private Color ruleColor;
     private bool hovered;
     private float highlight;
-    private float dim;
 
     private void Awake()
     {
@@ -29,6 +36,8 @@ public sealed class RelicMenuHover : MonoBehaviour, IPointerEnterHandler, IPoint
         block = new MaterialPropertyBlock();
         materials = new Material[renderers.Length][];
         for (int i = 0; i < renderers.Length; i++) materials[i] = renderers[i].sharedMaterials;
+        restPositions = new Vector3[lifted.Length];
+        for (int i = 0; i < lifted.Length; i++) restPositions[i] = lifted[i].position;
     }
 
     public void OnPointerEnter(PointerEventData eventData) => hovered = true;
@@ -36,43 +45,43 @@ public sealed class RelicMenuHover : MonoBehaviour, IPointerEnterHandler, IPoint
 
     private void Update()
     {
-        float step = Time.unscaledDeltaTime / Duration;
-        float nextHighlight = Mathf.MoveTowards(highlight, hovered ? 1f : 0f, step);
-        float nextDim = Mathf.MoveTowards(dim, !hovered && other.hovered ? 1f : 0f, step);
-        if (nextHighlight == highlight && nextDim == dim) return;
+        float next = Mathf.MoveTowards(highlight, hovered ? 1f : 0f, Time.unscaledDeltaTime / duration);
+        if (next == highlight) return;
 
-        highlight = nextHighlight;
-        dim = nextDim;
+        highlight = next;
         Refresh();
     }
 
     private void OnDisable()
     {
         hovered = false;
+        if (highlight == 0f) return;
         highlight = 0f;
-        dim = 0f;
         Refresh();
     }
 
     private void Refresh()
     {
-        float light = Mathf.SmoothStep(0f, 1f, highlight);
-        float tint = Mathf.SmoothStep(1f, 0.6f, dim);
-        label.color = Color.Lerp(DefaultLabel, Color.white, light);
-        ruleColor.a = Mathf.Lerp(0.35f, 1f, light);
-        rule.color = ruleColor;
+        float t = Mathf.SmoothStep(0f, 1f, highlight);
+        label.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, labelScale, t);
+        Color color = ruleColor;
+        color.a = Mathf.Lerp(ruleColor.a, 1f, t);
+        rule.color = color;
 
+        for (int i = 0; i < lifted.Length; i++)
+            if (lifted[i] != null) lifted[i].position = restPositions[i] + Vector3.up * (liftHeight * t);
+
+        float tint = Mathf.Lerp(1f, brightness, t);
         for (int i = 0; i < renderers.Length; i++)
         {
-            Renderer renderer = renderers[i];
+            if (renderers[i] == null) continue;
             for (int slot = 0; slot < materials[i].Length; slot++)
             {
                 Material material = materials[i][slot];
                 Color baseColor = material.GetColor(BaseColorId);
-                Color emission = material.GetColor(EmissionColorId);
                 block.SetColor(BaseColorId, new Color(baseColor.r * tint, baseColor.g * tint, baseColor.b * tint, baseColor.a));
-                block.SetColor(EmissionColorId, emission + WarmEmission * light);
-                renderer.SetPropertyBlock(highlight > 0f || dim > 0f ? block : null, slot);
+                block.SetColor(EmissionColorId, material.GetColor(EmissionColorId) + glow * t);
+                renderers[i].SetPropertyBlock(t > 0f ? block : null, slot);
             }
         }
     }

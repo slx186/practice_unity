@@ -4,13 +4,14 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 拼接关：器物只留底座在垫子上，其余碎片摊在托盘上。按住左键拿起碎片，拖到器物上对应的缺口，
-/// 光标离缺口足够近、缺口又朝着镜头时松手即拼上（碎片变绿表示能拼）；否则碎片回到托盘。碎片全部拼上即完成。
-/// 拿起时碎片保持它在器物上的正确朝向，所以玩家要做的是找对缺口，并把缺口转到面前。
+/// 光标离缺口足够近时松手即拼上（碎片变绿表示能拼），缺口在背面或侧面也可以；否则碎片回到托盘。碎片全部拼上即完成。
+/// 拿起时碎片转到它在器物上的正确朝向，所以玩家要做的是找对缺口的位置。
 /// </summary>
 [DefaultExecutionOrder(110)]
 public class RelicAssemblyLevel : RelicLevel
 {
     private const float SnapDuration = 0.1f;
+    private const float PickTurnDuration = 0.15f;
 
     [Tooltip("拼好的器物根节点，碎片（RelicShard）都在它下面，摆的样子就是正确位置")]
     [SerializeField] private Transform relicRoot;
@@ -18,14 +19,17 @@ public class RelicAssemblyLevel : RelicLevel
     [SerializeField] private Transform[] trayPoints = new Transform[0];
     [Tooltip("松手时光标离缺口多近能拼上（占屏幕高度的比例）")]
     [SerializeField, Range(0.01f, 0.3f)] private float snapScreenRatio = 0.10f;
-    [Tooltip("缺口要多正对镜头才能拼上：0 = 侧对也行，1 = 必须正对")]
-    [SerializeField, Range(-1f, 1f)] private float minFacing = 0.2f;
     [Tooltip("没拼上时碎片飞回托盘的时长（秒）")]
     [SerializeField, Min(0.01f)] private float returnDuration = 0.25f;
     [Tooltip("光标指着碎片 / 拿着碎片时的高亮")]
     [SerializeField, ColorUsage(false, true)] private Color hoverColor = new Color(0.22f, 0.18f, 0.1f);
     [Tooltip("拿着的碎片可以拼上时的高亮")]
     [SerializeField, ColorUsage(false, true)] private Color snapColor = new Color(0.05f, 0.4f, 0.1f);
+    [Tooltip("拼上瞬间的闪光颜色，随后淡出；最后一片拼上时整件器物一起闪")]
+    [SerializeField, ColorUsage(false, true)] private Color placeColor = new Color(0.5f, 0.4f, 0.2f);
+    [SerializeField, Min(0.01f)] private float placeFlashDuration = 0.4f;
+    [Tooltip("拼上时的瓷片轻碰声")]
+    [SerializeField] private AudioSource placeAudio;
 
     [Tooltip("拿起（按住）")]
     [SerializeField] private InputAction grab = new InputAction("Grab", InputActionType.Button, "<Mouse>/leftButton");
@@ -43,6 +47,8 @@ public class RelicAssemblyLevel : RelicLevel
     private float slideElapsed;
     private bool wasSnapping;
     private bool justUnlocked;
+    private Quaternion pickRotation;
+    private float pickElapsed;
 
     public override float Progress => looseTotal > 0 ? (float)placedCount / looseTotal : 1f;
     public override string ProgressText => $"已拼合 {placedCount}/{looseTotal} 片";
@@ -91,9 +97,11 @@ public class RelicAssemblyLevel : RelicLevel
             {
                 held = over;
                 hovered = null;
-                displayedCenter = cursor;
-                slideFromOffset = Vector2.zero;
-                slideElapsed = SnapDuration;
+                displayedCenter = ViewCamera.WorldToScreenPoint(over.WorldCenter);
+                slideFromOffset = displayedCenter - cursor;
+                slideElapsed = 0f;
+                pickRotation = over.transform.rotation;
+                pickElapsed = 0f;
                 wasSnapping = false;
                 Inspector.BeginLift();
             }
@@ -127,6 +135,7 @@ public class RelicAssemblyLevel : RelicLevel
         {
             held.Place();
             placedCount++;
+            PlayPlaceFeedback(held);
             if (placedCount >= looseTotal) Complete();
         }
         else
@@ -169,7 +178,24 @@ public class RelicAssemblyLevel : RelicLevel
         Ray ray = ViewCamera.ScreenPointToRay(displayedCenter);
         var plane = new Plane(-ViewCamera.transform.forward, target);
         if (plane.Raycast(ray, out float enter))
-            held.SetPoseByCenter(ray.GetPoint(enter), held.TargetWorldRotation);
+        {
+            pickElapsed = Mathf.Min(pickElapsed + Time.deltaTime, PickTurnDuration);
+            float turn = Mathf.SmoothStep(0f, 1f, pickElapsed / PickTurnDuration);
+            held.SetPoseByCenter(ray.GetPoint(enter), Quaternion.Slerp(pickRotation, held.TargetWorldRotation, turn));
+        }
+    }
+
+    private void PlayPlaceFeedback(RelicShard placed)
+    {
+        placeAudio.pitch = Random.Range(0.94f, 1.06f);
+        placeAudio.Play();
+
+        if (placedCount < looseTotal)
+        {
+            placed.Flash(placeColor, placeFlashDuration);
+            return;
+        }
+        foreach (RelicShard shard in shards) shard.Flash(placeColor, placeFlashDuration);
     }
 
     private RelicShard PickShard(Ray ray)
@@ -186,13 +212,7 @@ public class RelicAssemblyLevel : RelicLevel
     {
         Vector3 target = shard.TargetWorldCenter;
         Vector3 screen = ViewCamera.WorldToScreenPoint(target);
-        if (screen.z <= 0f) return false;
-        if (Vector2.Distance(screen, cursor) > snapScreenRatio * Screen.height) return false;
-
-        Vector3 outward = shard.TargetWorldOutward;
-        if (outward == Vector3.zero) return true;
-        Vector3 toCamera = (ViewCamera.transform.position - target).normalized;
-        return Vector3.Dot(outward, toCamera) >= minFacing;
+        return screen.z > 0f && Vector2.Distance(screen, cursor) <= snapScreenRatio * Screen.height;
     }
 
     private void SetHovered(RelicShard shard)

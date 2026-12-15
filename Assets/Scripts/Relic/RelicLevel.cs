@@ -10,6 +10,10 @@ public abstract class RelicLevel : MonoBehaviour
 {
     [SerializeField] private string title = "";
     [SerializeField, TextArea] private string instruction = "";
+    [Tooltip("结算页关卡名下的一行：年代风格 · 类别")]
+    [SerializeField] private string relicType = "";
+    [Tooltip("结算页的文物小知识，约 150 字")]
+    [SerializeField, TextArea(5, 10)] private string relicStory = "";
     [Tooltip("本关的虚拟相机，机位和视野在场景里调整")]
     [SerializeField] private CinemachineCamera levelCamera;
     [SerializeField] private CinemachineCamera showcaseCamera;
@@ -18,6 +22,8 @@ public abstract class RelicLevel : MonoBehaviour
 
     public string Title => title;
     public string Instruction => instruction;
+    public string RelicType => relicType;
+    public string RelicStory => relicStory;
     public bool IsComplete { get; private set; }
     /// <summary>本关进度 0–1。</summary>
     public abstract float Progress { get; }

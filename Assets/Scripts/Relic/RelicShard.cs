@@ -28,20 +28,12 @@ public class RelicShard : MonoBehaviour
     public bool IsPlaced { get; private set; } = true;
     public bool IsMoving => moving != null;
 
+    /// <summary>碎片中心当前的世界坐标。</summary>
+    public Vector3 WorldCenter => transform.TransformPoint(localCenter);
     /// <summary>正确位置上碎片中心的世界坐标（跟随器物转动）。</summary>
     public Vector3 TargetWorldCenter => home.TransformPoint(homeCenter);
     /// <summary>正确位置上碎片的世界朝向。</summary>
     public Quaternion TargetWorldRotation => home.rotation * targetLocalRotation;
-
-    /// <summary>缺口朝外的水平方向（世界空间）；碎片在器物中轴上时为零向量。</summary>
-    public Vector3 TargetWorldOutward
-    {
-        get
-        {
-            var horizontal = new Vector3(homeCenter.x, 0f, homeCenter.z);
-            return horizontal.sqrMagnitude < 1e-4f ? Vector3.zero : home.TransformDirection(horizontal.normalized);
-        }
-    }
 
     private void Awake()
     {
@@ -105,6 +97,19 @@ public class RelicShard : MonoBehaviour
             block.SetColor(EmissionColorId, color);
             target.SetPropertyBlock(block);
         }
+    }
+
+    /// <summary>亮一下再淡出。</summary>
+    public void Flash(Color color, float duration) => StartCoroutine(FlashRoutine(color, duration));
+
+    private IEnumerator FlashRoutine(Color color, float duration)
+    {
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            SetHighlight(Color.Lerp(color, Color.black, Mathf.SmoothStep(0f, 1f, t / duration)));
+            yield return null;
+        }
+        SetHighlight(Color.black);
     }
 
     private void StopMoving()
